@@ -108,6 +108,13 @@ th{font-size:12px;color:var(--muted);font-weight:600}
 .more{font:inherit;font-size:13px;color:var(--accent);background:none;border:0;padding:8px 0 0;cursor:pointer;font-weight:600}
 .headrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .headrow h2{margin:0}
+.linkcard{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--fg)}
+.linkcard:hover{border-color:var(--accent)}
+.linkcard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.linkcard .src{font-size:12px;color:var(--muted);font-weight:600}
+.linkcard h2{margin:0;color:var(--accent)}
+.linkcard p{margin:0;font-size:14px;color:var(--muted)}
+.linkcard .go{margin-top:6px;font-size:13px;font-weight:600;color:var(--accent)}
 @media (max-width:520px){select{min-width:0;width:100%}.controls>div{width:100%}.bar{grid-template-columns:minmax(80px,40%) 1fr auto}.kpi .v{font-size:22px}}
 @media (prefers-reduced-motion:no-preference){.bar .f,.ycol .col{transition:width .35s ease,height .35s ease}}
 </style>
@@ -120,6 +127,7 @@ th{font-size:12px;color:var(--muted);font-weight:600}
       <a href="#paths">진출 지도</a>
       <a href="#guide">직무 가이드</a>
       <a href="#data">자료 안내</a>
+      <a href="#links">바로가기</a>
     </nav>
   </div>
 </header>
@@ -250,6 +258,28 @@ th{font-size:12px;color:var(--muted);font-weight:600}
       </ul>
       <p style="margin:14px 0 0"><a class="btn" href="https://www.suwon.ac.kr/index.html?menuno=816" target="_blank" rel="noopener">수원대 취업지원과 안내</a></p>
     </div>
+  </div>
+</section>
+
+<!-- 5. 바로가기 -->
+<section class="view" id="v-links" hidden>
+  <div>
+    <h1>바로가기</h1>
+    <p class="lede">교내 취업공지와 외부 채용정보를 새 탭에서 엽니다.</p>
+  </div>
+  <div class="row">
+    <a class="panel linkcard" href="https://www.suwon.ac.kr/index.html?menuno=677" target="_blank" rel="noopener">
+      <span class="src">수원대학교 · 수원광장 › 공지사항</span>
+      <h2>취업공지</h2>
+      <p>학교로 들어온 채용 공고, 취업 프로그램과 설명회 안내를 확인합니다.</p>
+      <span class="go">수원대 취업공지 열기 ↗</span>
+    </a>
+    <a class="panel linkcard" href="https://www.saramin.co.kr/zf_user/jobs/list/job-category" target="_blank" rel="noopener">
+      <span class="src">사람인</span>
+      <h2>직업별 채용정보</h2>
+      <p>직무 가이드에서 본 직무를 직업 분류로 골라 실제 채용 공고를 찾아봅니다.</p>
+      <span class="go">사람인 채용정보 열기 ↗</span>
+    </a>
   </div>
 </section>
 </main>
@@ -389,7 +419,7 @@ function renderSpec(){
     ['현장실습 경험','6.3%','해외연수 1.9%']]);
 }
 
-const VIEWS=['dept','paths','guide','data'];
+const VIEWS=['dept','paths','guide','data','links'];
 function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'dept';
   VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
