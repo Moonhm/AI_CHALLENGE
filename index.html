@@ -127,7 +127,6 @@ th{font-size:12px;color:var(--muted);font-weight:600}
       <a href="#paths">진출 지도</a>
       <a href="#guide">직무 가이드</a>
       <a href="#data">자료 안내</a>
-      <a href="#train">훈련과정</a>
       <a href="#links">바로가기</a>
     </nav>
   </div>
@@ -259,23 +258,6 @@ th{font-size:12px;color:var(--muted);font-weight:600}
       </ul>
       <p style="margin:14px 0 0"><a class="btn" href="https://www.suwon.ac.kr/index.html?menuno=816" target="_blank" rel="noopener">수원대 취업지원과 안내</a></p>
     </div>
-  </div>
-</section>
-
-<!-- 훈련과정 (고용24 API) -->
-<section class="view" id="v-train" hidden>
-  <div>
-    <h1>훈련과정</h1>
-    <p class="lede">고용24 국민내일배움카드 훈련과정 중 3개월 안에 시작하는 과정입니다 (서울·경기·인천).</p>
-  </div>
-  <div class="panel">
-    <div class="row">
-      <input id="trQ" type="search" placeholder="훈련과정명 검색 (예: 데이터, 파이썬)">
-      <select id="trArea"><option value="경기">경기</option><option value="서울">서울</option><option value="인천">인천</option><option value="">전체</option></select>
-      <button id="trGo">검색</button>
-    </div>
-    <p id="trMsg" class="lede"></p>
-    <div id="trList"></div>
   </div>
 </section>
 
@@ -437,7 +419,7 @@ function renderSpec(){
     ['현장실습 경험','6.3%','해외연수 1.9%']]);
 }
 
-const VIEWS=['dept','paths','guide','data','train','links'];
+const VIEWS=['dept','paths','guide','data','links'];
 function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'dept';
   VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
@@ -452,22 +434,4 @@ $('#jobMore').onclick=()=>{state.jobAll=!state.jobAll;renderJobs()};
 $('#indMore').onclick=()=>{state.indAll=!state.indAll;renderPaths()};
 renderDept();renderPaths();renderGuide();renderSpec();
 window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});route();
-const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let TR=null;
-async function loadTrain(){
-  const msg=$('#trMsg'),box=$('#trList');msg.textContent='불러오는 중…';box.innerHTML='';
-  try{
-    if(!TR){const r=await fetch('training.json');if(!r.ok)throw new Error('파일 없음');TR=await r.json()}
-    const q=$('#trQ').value.trim().toLowerCase(),area=$('#trArea').value;
-    const all=TR.items.filter(x=>(!area||x.address.startsWith(area))&&(!q||(x.title+x.subTitle).toLowerCase().includes(q)));
-    const list=all.slice(0,50);
-    msg.textContent=(all.length?`${all.length}개 과정 중 ${list.length}개 표시`:'조건에 맞는 과정이 없습니다.')+` · ${TR.updated} 기준 (출처: 고용24)`;
-    box.innerHTML=list.map(x=>`<div class="panel"><b>${esc(x.title)}</b><p class="lede">${esc(x.subTitle)} · ${esc(x.address)}</p><p>${esc(x.traStartDate)} ~ ${esc(x.traEndDate)} · 수강비 ${(+x.courseMan).toLocaleString()}원 · 정원 ${esc(x.yardMan)}명</p>${x.titleLink?`<a href="${esc(x.titleLink)}" target="_blank" rel="noopener">자세히 보기 ↗</a>`:''}</div>`).join('');
-  }catch(e){msg.textContent='훈련과정을 불러오지 못했습니다. ('+e.message+')'}
-}
-$('#trGo').onclick=loadTrain;
-$('#trQ').onkeydown=e=>{if(e.key==='Enter')loadTrain()};
-let trLoaded=false;
-window.addEventListener('hashchange',()=>{if(location.hash==='#train'&&!trLoaded){trLoaded=true;loadTrain()}});
-if(location.hash==='#train'){trLoaded=true;loadTrain()}
 </script>
