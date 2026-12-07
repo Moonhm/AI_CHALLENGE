@@ -1,9 +1,9 @@
-# 엑셀(수원대_학과별_가상졸업생_840명.xlsx) -> app_index.html 의 `const SIM = [...]` 갱신
+# 엑셀(수원대_학과별_가상졸업생_840명.xlsx) -> index.html 의 `const SIM = [...]` 갱신
 import glob, json, math, os, unicodedata
 import pandas as pd
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-HTML = os.path.join(BASE, "app_index.html")
+HTML = os.path.join(BASE, "index.html")
 
 def find_xlsx():
     # 한글 파일명이 NFD 로 저장된 경우가 있어 정규화해서 비교
