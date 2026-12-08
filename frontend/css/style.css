@@ -334,29 +334,30 @@ body{font-synthesis:none}
 .kpi .v .hl{color:var(--hl)}
 
 /* 7. 고용24 목록 (채용·취업지원 화면의 고용센터 프로그램, 내일배움카드 훈련과정) */
-/* 제목 옆 '고용24 실시간' 표시: 남색 바탕에 강조 노란색. 실시간일 때(.on)만 깜박이는 점 */
-.chip.w24{background:var(--accent);color:var(--hl);font-weight:normal}
+/* 제목 옆 '고용24 실시간' 표시: 바탕 없이 강조 노란색 글자만. 실시간일 때(.on)만 깜박이는 점 */
+.chip.w24{background:none;color:var(--hl);font-size:13px;font-weight:normal;padding:0}
 .chip.w24.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--hl);animation:w24blink 1.6s ease-in-out infinite}
 @keyframes w24blink{50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){.chip.w24.on::before{animation:none}}
-/* 고용센터 프로그램 카드. 주제별 색 (--c 진한 색, --tint 카드 바탕, --on 진한 색 위 글자). 주제 낱말은 app.js 의 PGM_TOPICS */
-.pgm-card,.pgm-filter button{--c:var(--accent);--tint:#eaf1f8;--on:#fff}
-.pgm-card.career,.pgm-filter .career{--c:#2c7a68;--tint:#e8f4f0}
-.pgm-card.work,.pgm-filter .work{--c:#6a4f9e;--tint:#f1edf8}
-.pgm-card.money,.pgm-filter .money{--c:#b0601e;--tint:#fbf0e5}
-.pgm-card.mind,.pgm-filter .mind{--c:#b4476a;--tint:#fbedf2}
-.pgm-tag.youth,.pgm-filter .youth{--c:var(--hl);--on:var(--fg)}
+/* 고용센터 프로그램 카드. 주제별 파스텔 색 (주제 낱말은 app.js 의 PGM_TOPICS)
+   --c 글자색(진하게, 읽히도록) · --p 날짜 상자·주제 표시 바탕(파스텔) · --t 카드 바탕(아주 옅게) · --d 거르기 버튼 점 */
+.pgm-card,.pgm-filter button{--c:#2f5f8f;--p:#d6e6f7;--t:#f5f9fd;--d:#8fb6e3}
+.pgm-card.career,.pgm-filter .career{--c:#2e6f5d;--p:#d3eee2;--t:#f4fbf8;--d:#86caae}
+.pgm-card.work,.pgm-filter .work{--c:#5f4b8b;--p:#e4dbf5;--t:#f9f7fd;--d:#b8a6e2}
+.pgm-card.money,.pgm-filter .money{--c:#94531f;--p:#fae1cb;--t:#fef9f4;--d:#f0b37f}
+.pgm-card.mind,.pgm-filter .mind{--c:#9c4560;--p:#f8d9e3;--t:#fdf6f9;--d:#e9a0b8}
+.pgm-tag.youth,.pgm-filter .youth{--c:#6f5600;--p:#fcedb3;--d:var(--hl)}
 .pgm-filter{margin:14px 0 0}
-.pgm-filter i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:0}
+.pgm-filter i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--d);margin-right:6px;vertical-align:0}
 .pgm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
 .pgm-grid>.note{grid-column:1/-1}
-.pgm-card{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;padding:14px;background:var(--tint);border-radius:6px;border:1px solid rgba(0,0,0,.04)}
-.pgm-date{align-self:start;display:flex;flex-direction:column;align-items:center;padding:9px 2px 8px;border-radius:5px;background:var(--c);color:var(--on);line-height:1.15;text-align:center}
+.pgm-card{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;padding:14px;background:var(--t);border-radius:6px;border:1px solid var(--p)}
+.pgm-date{align-self:start;display:flex;flex-direction:column;align-items:center;padding:9px 2px 8px;border-radius:5px;background:var(--p);color:var(--c);line-height:1.15;text-align:center}
 .pgm-date b{font-size:20px;font-weight:normal;letter-spacing:-.02em}
 .pgm-date span{font-size:12px;margin-top:3px}
 .pgm-date small{font-size:11.5px;margin-top:4px;opacity:.85}
 .pgm-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;color:var(--muted)}
-.pgm-tag{background:var(--c);color:var(--on);border-radius:3px;padding:1px 7px;font-size:12px}
+.pgm-tag{background:var(--p);color:var(--c);border-radius:3px;padding:1px 7px;font-size:12px}
 .pgm-card h3{margin:7px 0 4px;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
 .pgm-card p{margin:2px 0 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .pgm-card .pgm-center{color:var(--fg)}
