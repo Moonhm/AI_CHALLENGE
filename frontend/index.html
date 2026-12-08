@@ -227,7 +227,9 @@
   <!-- 아래 두 목록은 고용24 Open API 자료. 서버 함수 api/work24.py 가 인증키를 들고 실시간으로 불러오고,
        안 되면 미리 받아 둔 data/work24.json 을 보여준다 (README 'API 연결') -->
   <div class="panel">
-    <div class="headrow"><h2>고용센터 취업특강·프로그램</h2><span class="chip w24" data-w24-chip>고용24</span></div>
+    <div class="headrow"><h2>고용센터 취업특강·프로그램</h2>
+      <div class="head-side"><span class="chip w24" data-w24-chip>고용24 실시간 반영 중</span>
+        <button type="button" class="btn cal-toggle" id="programsView" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 6.5h13M5 1v3M11 1v3" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><span>달력으로 보기</span></button></div></div>
     <p class="note">고용센터에서 곧 열리는 취업특강과 집단상담입니다. 중장년 대상 과정은 뺐습니다. 참여 신청은 해당 고용센터에 문의하세요.</p>
     <div class="live-tools two">
       <div><label class="lbl" for="programsOffice">지역 (관할 고용노동청)</label><select id="programsOffice"></select></div>
@@ -236,10 +238,17 @@
     <div class="chips pgm-filter" id="programsFilter" role="group" aria-label="프로그램 종류로 거르기"></div>
     <p class="live-count" id="programsCount" aria-live="polite"></p>
     <div id="programsList" class="pgm-grid"></div>
+    <!-- 달력 보기: 프로그램이 시작하는 날에 주제 색 점, 날짜를 누르면 아래에 그날 프로그램 (app.js drawCalendar) -->
+    <div id="programsCal" class="pgm-cal" hidden>
+      <div class="cal-head"><button type="button" class="cal-nav" id="programsCalPrev" aria-label="이전 달"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><strong id="programsCalTitle"></strong><button type="button" class="cal-nav" id="programsCalNext" aria-label="다음 달"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="cal-grid" id="programsCalGrid"></div>
+      <p class="note cal-legend">점은 그날 시작하는 프로그램이고, 색은 위 주제 버튼과 같습니다. 날짜를 누르면 자세한 내용이 나옵니다.</p>
+      <div id="programsCalDetail" class="cal-detail" aria-live="polite"></div>
+    </div>
     <button class="more" id="programsMore" type="button" hidden></button>
   </div>
   <div class="panel">
-    <div class="headrow"><h2>국민내일배움카드 훈련과정</h2><span class="chip w24" data-w24-chip>고용24</span></div>
+    <div class="headrow"><h2>국민내일배움카드 훈련과정</h2><span class="chip w24" data-w24-chip>고용24 실시간 반영 중</span></div>
     <p class="note">앞으로 두 달 안에 시작하는 과정을 시작일 순으로 보여줍니다. 비용과 신청 방법은 과정 이름을 눌러 고용24에서 확인하세요.</p>
     <form class="live-tools" id="trainingForm">
       <div><label class="lbl" for="trainingArea1">시·도</label><select id="trainingArea1"></select></div>

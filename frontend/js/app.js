@@ -297,7 +297,7 @@ function renderLinks() {
 // 먼저 실시간 서버 함수(api/work24.py)를 부르고, 안 되면 (배포 사이트에 인증키 환경변수가 없을 때 등)
 // 미리 받아 둔 data/work24.json 을 쓴다. 그 파일은 python3 backend/build_work24.py 로 새로 만든다.
 const LIVE_SHOW = 6;                                  // 처음 보여줄 개수, 나머지는 '더 보기'
-const live = { programs: { type: '' }, training: {} };
+const live = { programs: { type: '', view: 'list', month: '', day: '' }, training: {} };
 let liveStarted = false, work24Mode = '', work24Snap = null;
 // 지역 기준은 고용24 와 같다: 훈련과정은 시·도 → 시·군·구, 고용센터 프로그램은 지방고용노동청 → 고용센터
 let work24Areas = { programs: [], training: [] };  // data/work24_areas.json (backend/build_work24.py 가 만듦)
@@ -356,11 +356,12 @@ const LIVE_ROW = {
     + `<p>${[x.type, x.capacity ? `정원 ${x.capacity}명` : '', x.score ? `만족도 ${x.score}점` : ''].filter(Boolean).map(esc).join(' · ')}</p></div></article>`,
 };
 const LIVE_EMPTY = { programs: '곧 열리는 프로그램이 없습니다. 다른 지역이나 고용센터를 골라 보세요.', training: '조건에 맞는 과정이 없습니다. 검색어나 지역을 바꿔 보세요.' };
-function setWork24Mode(mode, updated) {   // 제목 옆 표시: 실시간이면 '고용24 실시간', 미리 받은 자료면 받은 날짜
+function setWork24Mode(mode, updated) {   // 제목 옆 '고용24 실시간 반영 중'. 미리 받은 자료면 마우스를 올렸을 때 받은 시각을 알려준다
   work24Mode = mode;
   document.querySelectorAll('[data-w24-chip]').forEach(c => {
     c.classList.toggle('on', mode === 'live');
-    c.textContent = mode === 'live' ? '고용24 실시간' : `고용24 · ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 기준`;
+    c.textContent = '고용24 실시간 반영 중';
+    c.title = mode === 'live' ? '' : `고용24 자료 ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 ${updated.slice(11, 16)} 기준`;
   });
 }
 async function fetchWork24(kind, params) {
@@ -396,8 +397,9 @@ async function fetchWork24(kind, params) {
 }
 async function loadLive(kind, params) {
   const st = live[kind], seq = st.seq = (st.seq || 0) + 1, list = $('#' + kind + 'List');
-  list.innerHTML = '<p class="note">고용24에서 불러오는 중…</p>';
+  list.innerHTML = '<p class="note">고용24에서 불러오는 중…</p>'; list.hidden = false;
   $('#' + kind + 'More').hidden = true; $('#' + kind + 'Count').textContent = '';
+  if (kind === 'programs') $('#programsCal').hidden = true;
   try {
     const body = await fetchWork24(kind, params);
     if (seq !== st.seq) return;                       // 그사이 조건을 바꿔 다시 불렀으면 이 결과는 버린다
@@ -427,8 +429,12 @@ function drawLive(kind) {
       .map(([k, label]) => `<button type="button" data-type="${k}" class="${k}" aria-pressed="${st.type === k}">${k ? '<i></i>' : ''}${label} ${n[k] || 0}</button>`).join('');
     if (st.type) shown = items.filter(x => pgmIs(x, st.type));
   }
-  $('#' + kind + 'List').innerHTML = (st.all ? shown : shown.slice(0, LIVE_SHOW)).map(LIVE_ROW[kind]).join('') || `<p class="note">${LIVE_EMPTY[kind]}</p>`;
-  more.hidden = shown.length <= LIVE_SHOW;
+  const cal = kind === 'programs' && st.view === 'cal';   // 고용센터 프로그램은 목록/달력 두 가지로 볼 수 있다
+  $('#' + kind + 'List').hidden = cal;
+  if (kind === 'programs') $('#programsCal').hidden = !cal;
+  if (cal) drawCalendar(shown);
+  else $('#' + kind + 'List').innerHTML = (st.all ? shown : shown.slice(0, LIVE_SHOW)).map(LIVE_ROW[kind]).join('') || `<p class="note">${LIVE_EMPTY[kind]}</p>`;
+  more.hidden = cal || shown.length <= LIVE_SHOW;
   more.textContent = st.all ? '접기' : `전체 ${shown.length}개 보기`;
   const b = st.body;
   $('#' + kind + 'Count').innerHTML = kind === 'programs'
@@ -436,6 +442,38 @@ function drawLive(kind) {
     : b.partial ? `미리 받아 둔 과정 중 조건에 맞는 과정 <strong>${fmt(items.length)}개</strong> (전체는 고용24 훈련 통합검색에서)`
     : b.items.length >= b.total ? `조건에 맞는 과정 <strong>${fmt(items.length)}개</strong>`
     : `조건에 맞는 과정 <strong>${fmt(b.total)}개</strong> 중 시작일이 가까운 ${items.length}개`;
+}
+// 달력 보기: 프로그램이 시작하는 날에 주제 색 점(4개까지, 넘으면 +숫자)을 찍고, 고른 날의 카드를 달력 아래에 보여준다
+const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` };
+function drawCalendar(items) {
+  const st = live.programs, today = todayKST(), byDay = {};
+  items.forEach(x => (byDay[x.start] = byDay[x.start] || []).push(x));
+  st.days = Object.keys(byDay).sort();
+  if (!byDay[st.day]) { st.day = st.days[0] || ''; st.month = (st.day || today).slice(0, 7) }   // 고른 날이 거르기로 사라지면 첫 날로
+  const first = today.slice(0, 7), last = (st.days[st.days.length - 1] || today).slice(0, 7);
+  st.month = !st.month || st.month < first ? first : st.month > last ? last : st.month;
+  const [y, m] = st.month.split('-').map(Number), lead = new Date(y, m - 1, 1).getDay(), nDays = new Date(y, m, 0).getDate();
+  let cells = [...'일월화수목금토'].map((w, i) => `<div class="cal-wd${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</div>`).join('') + '<div class="cal-day out"></div>'.repeat(lead);
+  for (let d = 1; d <= nDays; d++) {
+    const k = `${st.month}-${String(d).padStart(2, '0')}`, ev = byDay[k] || [], dow = (lead + d - 1) % 7;
+    const cls = `cal-day${dow === 0 ? ' sun' : dow === 6 ? ' sat' : ''}${k === today ? ' today' : ''}${k < today ? ' past' : ''}`;
+    cells += ev.length
+      ? `<button type="button" class="${cls} has" data-day="${k}" aria-pressed="${k === st.day}" aria-label="${m}월 ${d}일 프로그램 ${ev.length}개"><span class="n">${d}</span><span class="cal-dots">${ev.slice(0, 4).map(x => `<i class="${pgmTopic(x)}"></i>`).join('')}${ev.length > 4 ? `<em>+${ev.length - 4}</em>` : ''}</span></button>`
+      : `<div class="${cls}"><span class="n">${d}</span></div>`;
+  }
+  $('#programsCalTitle').textContent = `${y}년 ${m}월`;
+  $('#programsCalPrev').disabled = st.month <= first;
+  $('#programsCalNext').disabled = st.month >= last;
+  $('#programsCalGrid').innerHTML = cells;
+  const sel = byDay[st.day] || [];
+  $('#programsCalDetail').innerHTML = sel.length
+    ? `<h3 class="cal-detail-title">${+st.day.slice(5, 7)}월 ${+st.day.slice(8, 10)}일 (${wd(st.day)}) · 프로그램 ${sel.length}개</h3><div class="pgm-grid">${sel.map(LIVE_ROW.programs).join('')}</div>`
+    : `<p class="note">${LIVE_EMPTY.programs}</p>`;
+}
+function setProgramsView(view) {
+  const st = live.programs, b = $('#programsView');
+  st.view = view; b.setAttribute('aria-pressed', view === 'cal'); b.querySelector('span').textContent = view === 'cal' ? '목록으로 보기' : '달력으로 보기';
+  if (st.body) drawLive('programs');
 }
 const loadPrograms = () => loadLive('programs', { top: $('#programsOffice').value });
 const loadTraining = () => loadLive('training', { area1: $('#trainingArea1').value, area2: $('#trainingArea2').value, q: $('#trainingQuery').value.trim() });
@@ -500,6 +538,13 @@ function bindEvents() {
   $('#trainingArea2').onchange = loadTraining;
   $('#trainingForm').onsubmit = e => { e.preventDefault(); loadTraining() };
   ['programs', 'training'].forEach(k => $('#' + k + 'More').onclick = () => { live[k].all = !live[k].all; drawLive(k) });
+  $('#programsView').onclick = () => setProgramsView(live.programs.view === 'cal' ? 'list' : 'cal');
+  $('#programsCalGrid').onclick = e => { const b = e.target.closest('button[data-day]'); if (b) { live.programs.day = b.dataset.day; drawLive('programs') } };
+  [['#programsCalPrev', -1], ['#programsCalNext', 1]].forEach(([id, n]) => $(id).onclick = () => {
+    const st = live.programs; st.month = shiftMonth(st.month, n);
+    st.day = st.days.find(k => k.startsWith(st.month)) || st.day;   // 넘긴 달의 첫 프로그램 날을 고른다
+    drawLive('programs');
+  });
   $('#programsFilter').onclick = e => { const b = e.target.closest('button[data-type]'); if (b) { live.programs.type = b.dataset.type; live.programs.all = false; drawLive('programs') } };
   $('#deptSel').onchange = e => setDept(e.target.value);
   $('#guideDept').onchange = e => setDept(e.target.value);

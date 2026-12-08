@@ -334,18 +334,18 @@ body{font-synthesis:none}
 .kpi .v .hl{color:var(--hl)}
 
 /* 7. 고용24 목록 (채용·취업지원 화면의 고용센터 프로그램, 내일배움카드 훈련과정) */
-/* 제목 옆 '고용24 실시간' 표시: 바탕 없이 강조 노란색 글자만. 실시간일 때(.on)만 깜박이는 점 */
+/* 제목 옆 '고용24 실시간 반영 중' 표시: 바탕 없이 강조 노란색 글자만. 실시간 서버 함수로 받았을 때(.on) 깜박이는 점 */
 .chip.w24{background:none;color:var(--hl);font-size:13px;font-weight:normal;padding:0}
 .chip.w24.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--hl);animation:w24blink 1.6s ease-in-out infinite}
 @keyframes w24blink{50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){.chip.w24.on::before{animation:none}}
 /* 고용센터 프로그램 카드. 주제별 파스텔 색 (주제 낱말은 app.js 의 PGM_TOPICS)
    --c 글자색(진하게, 읽히도록) · --p 날짜 상자·주제 표시 바탕(파스텔) · --t 카드 바탕(아주 옅게) · --d 거르기 버튼 점 */
-.pgm-card,.pgm-filter button{--c:#2f5f8f;--p:#d6e6f7;--t:#f5f9fd;--d:#8fb6e3}
-.pgm-card.career,.pgm-filter .career{--c:#2e6f5d;--p:#d3eee2;--t:#f4fbf8;--d:#86caae}
-.pgm-card.work,.pgm-filter .work{--c:#5f4b8b;--p:#e4dbf5;--t:#f9f7fd;--d:#b8a6e2}
-.pgm-card.money,.pgm-filter .money{--c:#94531f;--p:#fae1cb;--t:#fef9f4;--d:#f0b37f}
-.pgm-card.mind,.pgm-filter .mind{--c:#9c4560;--p:#f8d9e3;--t:#fdf6f9;--d:#e9a0b8}
+.pgm-card,.pgm-filter button,.cal-dots i{--c:#2f5f8f;--p:#d6e6f7;--t:#f5f9fd;--d:#8fb6e3}
+.pgm-card.career,.pgm-filter .career,.cal-dots .career{--c:#2e6f5d;--p:#d3eee2;--t:#f4fbf8;--d:#86caae}
+.pgm-card.work,.pgm-filter .work,.cal-dots .work{--c:#5f4b8b;--p:#e4dbf5;--t:#f9f7fd;--d:#b8a6e2}
+.pgm-card.money,.pgm-filter .money,.cal-dots .money{--c:#94531f;--p:#fae1cb;--t:#fef9f4;--d:#f0b37f}
+.pgm-card.mind,.pgm-filter .mind,.cal-dots .mind{--c:#9c4560;--p:#f8d9e3;--t:#fdf6f9;--d:#e9a0b8}
 .pgm-tag.youth,.pgm-filter .youth{--c:#6f5600;--p:#fcedb3;--d:var(--hl)}
 .pgm-filter{margin:14px 0 0}
 .pgm-filter i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--d);margin-right:6px;vertical-align:0}
@@ -388,4 +388,41 @@ body{font-synthesis:none}
   .live-tools.two{grid-template-columns:1fr}
   .live-item{grid-template-columns:1fr;gap:4px}
   .live-when b,.live-when span{display:inline;margin-right:6px}
+}
+
+/* 8. 고용센터 프로그램 달력 보기 (제목 옆 '달력으로 보기' 버튼) */
+.head-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.cal-toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px}
+.cal-toggle svg{width:15px;height:15px;flex:none}
+.cal-toggle[aria-pressed="true"]{background:var(--accent-soft)}
+.pgm-cal{margin-top:12px}
+.cal-head{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:10px}
+.cal-head strong{font-size:18px;font-weight:normal;min-width:120px;text-align:center}
+.cal-nav{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--fg);cursor:pointer}
+.cal-nav svg{width:16px;height:16px}
+.cal-nav:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.cal-nav:disabled{opacity:.35;cursor:default}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal-wd{text-align:center;font-size:12.5px;color:var(--muted);padding:2px 0 4px}
+.cal-wd.sun,.cal-day.sun .n{color:#c2413b}
+.cal-wd.sat,.cal-day.sat .n{color:#2f6fb0}
+.cal-day{min-height:66px;padding:7px 3px;display:flex;flex-direction:column;align-items:center;gap:7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);font:inherit}
+.cal-day.out{visibility:hidden}
+.cal-day.past{opacity:.4}
+.cal-day .n{font-size:14px;line-height:24px;min-width:24px;text-align:center}
+.cal-day.today .n{background:var(--hl);color:var(--fg);border-radius:50%}
+button.cal-day{cursor:pointer}
+button.cal-day:hover{border-color:var(--accent)}
+button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
+.cal-dots{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;max-width:76px}
+.cal-dots i{width:8px;height:8px;border-radius:50%;background:var(--d)}
+.cal-dots em{font-style:normal;font-size:11px;line-height:8px;color:var(--muted)}
+.cal-legend{margin:10px 0 0}
+.cal-detail{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.cal-detail-title{font-size:16px;font-weight:normal;margin:0 0 10px}
+@media(max-width:520px){
+  .cal-grid{gap:3px}
+  .cal-day{min-height:52px;padding:4px 1px;gap:4px}
+  .cal-dots{max-width:32px;gap:2px}
+  .cal-dots i{width:6px;height:6px}
 }
