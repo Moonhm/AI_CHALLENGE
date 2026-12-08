@@ -11,7 +11,7 @@
 AI_CHALLENGE/
 ├── frontend/            프론트엔드: 실제로 배포되는 웹사이트
 │   ├── index.html       화면 구조와 문구
-│   ├── css/style.css    디자인 (색은 맨 위 :root, 글꼴·로고 배치는 맨 아래 5번 구역)
+│   ├── css/style.css    디자인 (색은 맨 위 :root, 글꼴·로고 배치는 5번, 숫자 강조색은 6번 구역)
 │   ├── img/logo.png     머리글 로고 (159×48)
 │   ├── js/app.js        화면 동작 (그래프, 검색, 즐겨찾기, 화면 이동)
 │   └── data/            ⚠ 자동 생성 파일 — 직접 고치지 말 것
@@ -33,7 +33,7 @@ AI_CHALLENGE/
 | 바꾸고 싶은 것 | 고칠 파일 |
 |---|---|
 | 화면 문구, 섹션 추가·삭제 | `frontend/index.html` |
-| 색, 글꼴, 간격 | `frontend/css/style.css` (색은 맨 위 `:root`, 글꼴은 맨 아래 5번 구역의 `--font`) |
+| 색, 글꼴, 간격 | `frontend/css/style.css` (색은 맨 위 `:root`, 글꼴은 5번 구역의 `--font`, 숫자 강조 노란색은 6번 구역의 `--hl`) |
 | 로고 | `frontend/img/logo.png` (같은 이름으로 바꿔 넣기, 크기가 다르면 `style.css` 의 `.wordmark img`) |
 | 그래프·검색·즐겨찾기 동작, 외부 링크 | `frontend/js/app.js` |
 | 가상 졸업생 사례 | `data/수원대_학과별_가상졸업생_840명.xlsx` |

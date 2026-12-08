@@ -141,7 +141,9 @@ function bars(el, rows, { max, fmtV, me, avg, click, favorite } = {}) {
   }).join('') || '<p class="note">검색 결과가 없습니다.</p>';
   if (click) el.querySelectorAll('button.n').forEach(b => b.onclick = () => click(b.dataset.n));
 }
-function kpis(el, items) { el.innerHTML = items.map(([k, v, d]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`).join('') }
+// 카드 큰 값이 숫자로 시작하면 그 숫자(와 %)만 강조색(.hl)으로 칠한다. 예: 56개 → <span class="hl">56</span>개
+const hlNum = v => String(v).replace(/^\d[\d,.]*%?/, m => `<span class="hl">${m}</span>`);
+function kpis(el, items) { el.innerHTML = items.map(([k, v, d]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${hlNum(v)}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`).join('') }
 function diff(a, b) { if (a == null) return ''; const p = (a - b) * 100; const c = p >= 0 ? 'up' : 'down'; return `학교 평균 ${pct(b)} 대비 <span class="${c}">${p >= 0 ? '+' : ''}${p.toFixed(1)}%p</span>` }
 
 function fillDeptSelect(sel) {
