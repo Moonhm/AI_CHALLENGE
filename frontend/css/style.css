@@ -309,3 +309,22 @@ h2{font-size:17px;letter-spacing:-.025em;text-wrap:initial}
   .case-tools .btn{grid-column:1/-1;justify-self:end}
   .case .case-specs b{font-size:16px}
 }
+
+/* 5. 디자인 초안(피그마) 반영: 도현체 글꼴, 로고 */
+/* 배민 도현체 원본. 구글 폰트의 "Do Hyeon"은 같은 모양이지만 글자가 0.8배로 작아서 시안과 크기가 맞지 않는다 */
+@font-face{font-family:"BM DoHyeon";src:url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/BMDOHYEON.woff") format("woff");font-weight:normal;font-style:normal;font-display:swap}
+:root{--font:"BM DoHyeon","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",Arial,sans-serif}
+/* 도현체는 굵기가 하나뿐이다. 브라우저가 가짜 굵은 글씨를 만들지 않게 해서 피그마 시안과 같게 한다 */
+body{font-synthesis:none}
+/* 로고(159×48)는 예전 글자 로고(높이 32.4px) 자리에 들어간다. 위아래 음수 여백으로 머리글 높이와 메뉴 위치를 그대로 둔다.
+   왼쪽: 로고 속 "선배어디가" 글자를 본문 왼쪽 선에 맞추고 아이콘은 바깥 여백에 둔다(최대 47px, 화면 가장자리와 9px 이상 띄움) */
+.wordmark{display:block;line-height:0;flex:none;margin:-9px 9px -6.6px calc(-1 * min(47px, max(17px, (100vw - 1200px) / 2 + 17px)))}
+.wordmark img{display:block;width:159px;height:48px}
+@media(max-width:650px){
+  .wordmark{margin:-9px 0 -11.4px -7px}
+}
+/* 도현체는 글자 폭이 넓어 좁은 폰(390px 이하)에서 탭 5개가 넘친다. 여백을 줄이고 남는 폭을 탭 사이에 고르게 나눈다 */
+@media(max-width:420px){
+  nav{justify-content:space-between}
+  nav a,nav a:first-child{padding-inline:6px}
+}

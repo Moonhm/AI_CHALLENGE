@@ -8,6 +8,8 @@
 <link rel="icon" href="data:,">
 <!-- 주소가 /<아이디> 처럼 / 없이 끝나면 아래 상대 경로(css/, js/, data/)가 깨지므로 / 를 붙인다 -->
 <script>if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
+<!-- 글꼴: 배달의민족 도현체 원본(BM DoHyeon). 파일은 css/style.css 의 @font-face 에서 불러온다 -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <script src="js/app.js" defer></script>
 </head>
@@ -21,7 +23,7 @@
 <header>
   <div class="wrap">
     <div class="brand">
-      <a class="wordmark" href="#home">선배 어디가</a><span class="brand-sub">수원대학교 취업정보</span>
+      <a class="wordmark" href="#home"><img src="img/logo.png" alt="선배 어디가" width="159" height="48"></a><span class="brand-sub">수원대학교 취업 정보</span>
       <button type="button" id="savedNav" class="saved-nav" aria-label="즐겨찾기 열기"><span aria-hidden="true">☆</span> 즐겨찾기 <b id="savedCount">0</b></button>
     </div>
     <nav id="tabs">
