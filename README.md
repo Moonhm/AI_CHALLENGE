@@ -15,9 +15,12 @@ AI_CHALLENGE/
 │   ├── img/logo.png     머리글 로고 (159×48)
 │   ├── js/app.js        화면 동작 (그래프, 검색, 즐겨찾기, 화면 이동)
 │   └── data/            ⚠ 자동 생성 파일 — 직접 고치지 말 것
+├── api/                 서버 함수 (Vercel 이 /api/... 주소로 실행)
+│   └── work24.py        고용24 Open API 중계: 인증키를 숨기고 대신 불러온다
 ├── backend/             백엔드: 자료 변환·검사, 미리보기 서버
 │   ├── build_data.py    data/ 원본 → frontend/data/*.json (오류 검사 포함)
-│   ├── server.py        6000번 포트 미리보기 서버 (data/ 가 바뀌면 자동 반영)
+│   ├── build_work24.py  고용24 자료를 미리 받아 frontend/data/work24.json 으로 저장
+│   ├── server.py        6000번 포트 미리보기 서버 (data/ 가 바뀌면 자동 반영, /api/work24 포함)
 │   └── requirements.txt 필요한 파이썬 패키지 (openpyxl)
 ├── data/                데이터 원본: 내용을 바꿀 때는 여기만 고친다
 │   ├── 수원대_학과별_가상졸업생_840명.xlsx   가상 졸업생 사례 (시연용 합성 데이터)
@@ -25,7 +28,8 @@ AI_CHALLENGE/
 │   └── job_groups.json                      직무 가이드의 분야 묶음·관심사 추천 규칙
 ├── archive/             예전 버전 보관 (배포되지 않음)
 │   └── prototype.html   첫 프로토타입 '취업 길잡이'
-└── vercel.json          배포 설정: frontend/ 폴더를 사이트로 올린다
+├── .env.example         API 인증키 이름 견본 (실제 키는 .env 에, 깃에 올리지 않음)
+└── vercel.json          배포 설정: frontend/ 폴더를 사이트로 올리고, 서버 함수는 서울(icn1)에서 실행
 ```
 
 ## 무엇을 고치려면 어디를
@@ -39,7 +43,9 @@ AI_CHALLENGE/
 | 가상 졸업생 사례 | `data/수원대_학과별_가상졸업생_840명.xlsx` |
 | 학과별 취업률, 진출 분야, 자격증, 급여 등 통계 | `data/school_stats.json` |
 | 직무 가이드 분야, 추천 키워드 | `data/job_groups.json` |
-| 자료 검사 규칙, 미리보기 서버, API | `backend/` |
+| 자료 검사 규칙, 미리보기 서버 | `backend/` |
+| 고용24 목록 (불러오는 조건, 지역, 빼는 과정) | `api/work24.py` (화면 모양은 `frontend/js/app.js` 의 `LIVE_ROW`) |
+| 고용센터 프로그램 카드 주제·색 | 주제 낱말은 `frontend/js/app.js` 의 `PGM_TOPICS`, 색은 `style.css` 7번 구역 `.pgm-card` |
 
 각 JSON 원본 맨 위 `"_설명"` 에 항목별 의미가 적혀 있습니다.
 
@@ -74,9 +80,46 @@ python3 backend/server.py --port 8000  # 내 컴퓨터: http://localhost:8000/
 `main` 에 푸시하면 Vercel 이 `vercel.json` 에 따라 `frontend/` 폴더를 그대로 배포합니다 (빌드 과정 없음).
 그래서 자료를 바꿨다면 `python3 backend/build_data.py` 결과(`frontend/data/`)까지 커밋해야 사이트에 반영됩니다.
 
+## API 연결 (고용24)
+
+채용·취업지원 화면의 **고용센터 취업특강·프로그램**과 **국민내일배움카드 훈련과정**은 고용24 Open API 자료입니다.
+
+```
+화면(frontend/js/app.js) ─① 실시간 → api/work24.py (인증키 보관) → 고용24 Open API
+                        └② ①이 안 되면 → frontend/data/work24.json (미리 받아 둔 자료, 키 없음)
+```
+
+- 인증키는 화면 코드에 넣으면 누구나 볼 수 있고, 이 저장소는 공개라 코드에 넣어도 안 됩니다. 그래서 서버 함수 `api/work24.py` 가 키를 들고 대신 불러옵니다.
+- 지금 배포 사이트(Vercel)에는 키 환경변수가 없어서 ②로 동작합니다. 제목 옆 표시가 `고용24 · 12월 8일 기준` 처럼 받은 날짜로 나옵니다.
+  키를 넣으면 자동으로 ①이 되고 표시가 `고용24 실시간` 으로 바뀝니다. 실습 서버 미리보기(`backend/server.py`)는 `.env` 의 키로 ①입니다.
+
+### 미리 받아 둔 자료 새로 만들기 (②)
+
+```bash
+python3 backend/build_work24.py   # .env 의 키로 고용24 를 불러 frontend/data/work24.json 저장 (약 130번 호출)
+```
+
+- 고용센터 프로그램은 오늘부터 30일, 훈련과정은 수원 전체 + 경기·서울·전국은 시작일이 가까운 100개씩 받습니다.
+- 지난 일정은 화면에서 자동으로 빠지므로, 오래되면 (특히 발표 전에) 다시 실행하고 `frontend/data/work24.json` 을 커밋·푸시합니다.
+
+### 키 이름
+
+| 환경변수 이름 | 고용24 API 이름 | 쓰는 곳 |
+|---|---|---|
+| `WORK24_PROGRAM_KEY` | 구직자취업역량 강화프로그램 | 고용센터 취업특강·프로그램 (경기 기본, 실시간 14일) |
+| `WORK24_TRAINING_KEY` | 국민내일배움카드 훈련과정 | 내일배움카드 훈련과정 (수원 기본, 60일) |
+
+- **배포 사이트 (①로 바꾸려면):** Vercel 프로젝트(deil2 계정의 ai_challenge) → Settings → Environment Variables 에 위 이름과 키 값을 넣는다.
+  넣은 뒤에는 **다시 배포해야** 적용된다 (Deployments → 맨 위 배포 ⋯ → Redeploy, 또는 아무 커밋이나 푸시).
+- **미리보기 서버:** `.env.example` 을 `.env` 로 복사해 키를 채우면 `backend/server.py` 가 읽는다.
+- 확인: 배포 사이트 주소 뒤에 `/api/work24?kind=programs` 를 붙여 열면 JSON 이 나와야 한다.
+  `인증키가 설정되지 않았습니다` 가 보이면 환경변수 이름이나 재배포를 확인한다.
+- 고용24 키는 하루 1,000번까지 부를 수 있다. 응답은 Vercel 이 3시간 캐시해서 방문자가 많아도 넘지 않는다.
+- 받아 두었지만 아직 쓰지 않는 키(직업정보, 직무정보, 청년일자리강소기업, 컨소시엄·일학습병행 훈련과정)도 작업한 실습 서버의 `.env` 에 이름을 붙여 보관해 두었다.
+
 ## 지켜야 할 것
 
-- **API 키·비밀번호를 코드에 넣지 않는다.** `frontend/` 는 누구나 볼 수 있습니다. 외부 API 를 붙일 때는 서버 쪽에서 키를 쓰고(`.env`, Vercel 환경변수), 화면은 그 서버 주소만 부릅니다 (`frontend/js/app.js` 의 `API_ENDPOINTS`).
+- **API 키·비밀번호를 코드에 넣지 않는다.** `frontend/` 는 누구나 볼 수 있습니다. 외부 API 를 붙일 때는 `api/work24.py` 처럼 서버 함수에서 키를 쓰고(`.env`, Vercel 환경변수), 화면은 그 서버 주소만 부릅니다 (`frontend/js/app.js` 의 `API_ENDPOINTS`).
 - **학교에서 받은 원본 자료(엑셀·CSV)는 올리지 않는다.** `.gitignore` 가 막고 있으며, 시연용 가상 졸업생 엑셀만 예외입니다.
 - **`frontend/data/` 는 직접 고치지 않는다.** 다음 빌드 때 덮어써집니다.
 - **경로는 상대 경로로 쓴다** (`css/style.css` ○, `/css/style.css` ✕). 실습 서버 주소가 `/<아이디>/` 아래이기 때문입니다.

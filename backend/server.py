@@ -6,8 +6,9 @@
 - frontend/ 폴더를 그대로 보여준다 (Vercel 에 배포되는 것과 같은 화면).
 - data/ 의 원본(엑셀·JSON)이 바뀌면 다음 접속 때 자동으로 build_data.py 를 돌려 반영한다.
   자료에 문제가 있으면 터미널에 이유를 출력하고, 직전 자료로 계속 보여준다.
-- /api/... 아래에 파이썬 API 를 추가할 수 있다 (아래 API_ROUTES). 단, Vercel 정적 배포에는
-  이 서버가 올라가지 않으므로 배포 사이트에서 쓰려면 별도 백엔드 호스팅이 필요하다.
+- /api/work24 (고용24 중계)는 배포 사이트와 같은 api/work24.py 를 불러 쓴다. 인증키는 저장소 맨 위 .env 에서 읽는다.
+- /api/... 아래에 파이썬 API 를 더 추가할 수 있다 (아래 API_ROUTES). 단, 배포 사이트에서도 쓰려면
+  api/work24.py 처럼 저장소 맨 위 api/ 폴더에 Vercel 서버 함수로 만들어야 한다.
 """
 import argparse
 import functools
@@ -17,9 +18,13 @@ import os
 import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_data  # noqa: E402
+
+sys.path.insert(0, build_data.ROOT)
+from api import work24  # noqa: E402  저장소 맨 위 api/work24.py (Vercel 서버 함수와 같은 코드)
 
 FRONTEND = os.path.join(build_data.ROOT, "frontend")
 _lock = threading.Lock()
@@ -46,16 +51,35 @@ def rebuild_if_changed():
             print("자료 반영 실패:", repr(e), flush=True)
 
 
-# ── API: 경로 → (요청 핸들러를 받아 dict 를 돌려주는 함수) ───────────
+def load_env(path=os.path.join(build_data.ROOT, ".env")):
+    """.env 의 '이름=값' 줄을 환경변수로 읽는다 (이미 있는 값은 덮어쓰지 않음)."""
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
+
+
+# ── API: 경로 → (요청 핸들러를 받아 dict 또는 (상태, dict) 를 돌려주는 함수) ──
 def api_health(_req):
     out = {"ok": True}
     for name in ["stats", "job_groups", "graduates"]:
         out[name] = os.path.exists(os.path.join(FRONTEND, "data", name + ".json"))
+    out["work24_keys"] = {k: bool(os.environ.get(k)) for k in (work24.KEY_PROGRAM, work24.KEY_TRAINING)}
     return out
+
+
+def api_work24(req):
+    status, body, _cache = work24.handle(parse_qs(urlparse(req.path).query))
+    return status, body
 
 
 API_ROUTES = {
     "/api/health": api_health,
+    "/api/work24": api_work24,
 }
 
 
@@ -63,7 +87,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in API_ROUTES:
-            return self.send_json(API_ROUTES[path](self))
+            out = API_ROUTES[path](self)
+            return self.send_json(out[1], out[0]) if isinstance(out, tuple) else self.send_json(out)
         if path in ("/", "/index.html"):
             rebuild_if_changed()
         return super().do_GET()
@@ -90,6 +115,7 @@ def main():
     p.add_argument("--host", default="0.0.0.0", help="기본 0.0.0.0 (실습 서버 외부 접속에 필요)")
     p.add_argument("--port", type=int, default=6000, help="기본 6000 (실습 서버에서 밖으로 열리는 유일한 포트)")
     a = p.parse_args()
+    load_env()
     rebuild_if_changed()
     handler = functools.partial(Handler, directory=FRONTEND)
     try:

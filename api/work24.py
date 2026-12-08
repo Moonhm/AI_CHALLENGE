@@ -1,0 +1,179 @@
+"""고용24(work24.go.kr) Open API 중계 서버 함수.
+
+인증키를 화면(frontend/) 코드에 넣으면 누구나 볼 수 있으므로, 이 함수가 키를 들고 고용24에 대신 묻고
+화면에는 필요한 칸만 JSON 으로 돌려준다.
+
+  /api/work24?kind=programs&region=gg            고용센터 취업특강·프로그램 (오늘부터 14일)
+  /api/work24?kind=training&area=suwon&q=데이터   국민내일배움카드 훈련과정 (내일부터 60일 안에 시작)
+
+- 배포(Vercel): 저장소 맨 위 api/ 폴더의 이 파일이 그대로 /api/work24 서버 함수가 된다.
+  키는 Vercel 프로젝트 Settings → Environment Variables 에 넣는다 (README 'API 연결' 참고).
+- 미리보기(backend/server.py): 같은 handle() 을 불러 쓰고, 키는 저장소 맨 위 .env 파일에서 읽는다.
+- 키가 없어 이 함수가 503 을 돌려주면 화면은 미리 받아 둔 frontend/data/work24.json 을 쓴다 (backend/build_work24.py).
+- 고용24 키는 하루 1,000번까지 부를 수 있다. 응답을 Vercel 이 3시간 캐시하므로 방문자가 많아도 넘지 않는다.
+"""
+import json
+import os
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler
+from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.request import Request, urlopen
+
+BASE = "https://www.work24.go.kr/cm/openApi/call/"
+KEY_PROGRAM = "WORK24_PROGRAM_KEY"    # 구직자취업역량 강화프로그램
+KEY_TRAINING = "WORK24_TRAINING_KEY"  # 국민내일배움카드 훈련과정
+KST = timezone(timedelta(hours=9))
+PROGRAM_DAYS = 14
+TRAINING_DAYS = 60
+TRAINING_PAGE = 30
+CACHE_SECONDS = 3 * 3600
+
+# 고용센터 관할 청 코드 (고용24 '고용지청/센터코드' 표). 수원고용센터는 경기지방고용노동청(18000) 소속
+REGIONS = {"gg": "18000", "seoul": "12010", "incheon": "15000", "all": ""}
+# 훈련지역 코드 (대분류, 중분류). 41110 = 경기 수원시
+AREAS = {"suwon": ("41", "41110"), "gg": ("41", ""), "seoul": ("11", ""), "all": ("", "")}
+# 대학생 대상이 아닌 프로그램은 뺀다. '기타(인별)'은 개인 상담 일정이라 대상 칸에 사람 이름이 들어 있다
+SKIP_WORDS = ("기타(인별)", "신중년", "중장년", "중고령", "고령", "시니어", "5060", "40대", "40세이상", "40세 이상",
+              "55세", "100세", "백세", "노후", "인생 2막", "인생2막")
+
+
+class Work24Error(Exception):
+    """고용24 가 오류를 돌려줬거나 키가 없을 때. 메시지는 화면에 그대로 보여도 되는 내용만 담는다."""
+
+
+def _call(path, params, key_name):
+    key = os.environ.get(key_name, "").strip()
+    if not key:
+        raise Work24Error(f"인증키가 설정되지 않았습니다 ({key_name})")
+    url = BASE + path + "?" + urlencode({"authKey": key, **params})
+    try:
+        with urlopen(Request(url, headers={"User-Agent": "sunbae-eodiga/1.0"}), timeout=8) as r:
+            text = r.read().decode("utf-8")
+    except Exception as e:  # 주소에 키가 들어 있으므로 예외 내용을 그대로 내보내지 않는다
+        raise Work24Error(f"고용24 에 연결하지 못했습니다 ({type(e).__name__})") from None
+    if text.lstrip().startswith("<"):
+        root = ET.fromstring(text)
+        err = (root.findtext("error") or root.findtext("message") or "").strip()
+        if err.startswith("정보가 존재하지 않습니다"):  # 결과 0건 (예: 주말). 오류가 아니다
+            return ET.Element("empty")
+        if err:  # 키가 틀리면 <GO24><error>신청하신 OpenApi 서비스가 존재하지 않습니다</error>
+            raise Work24Error("고용24 오류: " + err)
+        return root
+    return json.loads(text)
+
+
+def _ymd(s):
+    s = (s or "").strip().replace("-", "")
+    return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else ""
+
+
+def programs(region="gg", n_days=PROGRAM_DAYS):
+    top = REGIONS.get(region, REGIONS["gg"])
+    today = datetime.now(KST).date()
+    days = [today + timedelta(days=d) for d in range(n_days)]
+
+    def one_day(day):  # pgmStdt 는 '그날 시작하는 과정' 만 돌려주므로 하루씩 부른다
+        p = {"returnType": "XML", "startPage": 1, "display": 100, "pgmStdt": day.strftime("%Y%m%d")}
+        if top:
+            p["topOrgCd"] = top
+        return _call("wk/callOpenApiSvcInfo217L01.do", p, KEY_PROGRAM).findall("empPgmSchdInvite")
+
+    with ThreadPoolExecutor(min(len(days), 7)) as ex:
+        rows = [e for part in ex.map(one_day, days) for e in part]
+
+    items = []
+    for e in rows:
+        f = {k: (e.findtext(k) or "").strip() for k in
+             ("orgNm", "pgmNm", "pgmSubNm", "pgmTarget", "pgmStdt", "pgmEndt", "openTimeClcd", "openTime", "operationTime", "openPlcCont")}
+        text = " ".join((f["pgmNm"], f["pgmSubNm"], f["pgmTarget"]))
+        if any(w in text for w in SKIP_WORDS):
+            continue
+        pm = f["openTimeClcd"] == "2"
+        hh, _, mm = f["openTime"].partition(":")
+        hour = int(hh) if hh.isdigit() else 0
+        hour24 = hour % 12 + (12 if pm else 0)
+        items.append({
+            "start": _ymd(f["pgmStdt"]), "end": _ymd(f["pgmEndt"]),
+            "time": f"{'오후' if pm else '오전'} {hour}:{mm}" if mm else "",
+            "startAt": f"{_ymd(f['pgmStdt'])}T{hour24:02d}:{mm}" if mm and _ymd(f["pgmStdt"]) else "",  # 한국 시간
+            "hours": f["operationTime"] + "시간" if f["operationTime"].isdigit() else "",
+            "category": f["pgmNm"], "title": f["pgmSubNm"] or f["pgmNm"],
+            "center": f["orgNm"], "place": f["openPlcCont"], "target": f["pgmTarget"],
+            "youth": "청년" in text,
+            "_sort": (f["pgmStdt"], hour24, mm),
+        })
+    items.sort(key=lambda x: x.pop("_sort"))
+    return {"region": region if region in REGIONS else "gg", "from": str(days[0]), "to": str(days[-1]), "items": items}
+
+
+def training(area="suwon", q="", page_size=TRAINING_PAGE, pages=1):
+    a1, a2 = AREAS.get(area, AREAS["suwon"])
+    q = q.strip()[:30]
+    today = datetime.now(KST).date()
+    p = {"returnType": "JSON", "outType": "1", "pageNum": 1, "pageSize": page_size,
+         "srchTraStDt": (today + timedelta(days=1)).strftime("%Y%m%d"),  # 오늘 시작한 과정은 신청이 끝났으므로 내일부터 "srchTraEndDt": (today + timedelta(days=TRAINING_DAYS)).strftime("%Y%m%d"),
+         "sort": "ASC", "sortCol": "2"}
+    if a1:
+        p["srchTraArea1"] = a1
+    if a2:
+        p["srchTraArea2"] = a2
+    if q:
+        p["srchTraProcessNm"] = q
+    rows, total = [], "0"
+    for page in range(1, pages + 1):
+        p["pageNum"] = page
+        d = _call("hr/callOpenApiSvcInfo310L01.do", p, KEY_TRAINING)
+        if not isinstance(d, dict):  # 결과 0건이면 JSON 대신 XML 안내가 온다
+            d = {}
+        part = d.get("srchList") or []
+        if isinstance(part, dict):  # 결과가 1건이면 목록이 아니라 하나로 올 수 있다
+            part = [part]
+        rows += part
+        total = str(d.get("scn_cnt") or total)
+        if len(part) < page_size:
+            break
+    items = []
+    for r in rows:
+        g = lambda k: str(r.get(k) or "").strip()
+        try:
+            score = float(g("stdgScor"))
+        except ValueError:
+            score = 0
+        link = g("titleLink")
+        items.append({
+            "title": g("title"), "institution": g("subTitle"), "address": g("address"),
+            "url": link if link.startswith("https://www.work24.go.kr/") else "",
+            "start": _ymd(g("traStartDate")), "end": _ymd(g("traEndDate")),
+            "type": g("trainTarget"), "score": score if score > 0 else None,
+            "capacity": int(g("yardMan")) if g("yardMan").isdigit() else None,
+        })
+    return {"area": area if area in AREAS else "suwon", "q": q, "total": int(total) if total.isdigit() else len(items), "items": items}
+
+
+def handle(query):
+    """query: parse_qs 결과. (HTTP 상태, 돌려줄 dict, 캐시 초) 를 돌려준다."""
+    arg = lambda k, default="": (query.get(k) or [default])[0]
+    kind = arg("kind")
+    try:
+        if kind == "programs":
+            return 200, programs(arg("region", "gg")), CACHE_SECONDS
+        if kind == "training":
+            return 200, training(arg("area", "suwon"), arg("q")), CACHE_SECONDS
+        return 400, {"error": "kind 는 programs 또는 training 이어야 합니다"}, 0
+    except Work24Error as e:
+        return 503, {"error": str(e)}, 0
+    except Exception as e:
+        return 502, {"error": f"고용24 응답을 읽지 못했습니다 ({type(e).__name__})"}, 0
+
+
+class handler(BaseHTTPRequestHandler):  # Vercel 이 찾는 이름 (소문자 handler)
+    def do_GET(self):
+        status, body, max_age = handle(parse_qs(urlparse(self.path).query))
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", f"public, s-maxage={max_age}, stale-while-revalidate=86400" if status == 200 else "no-store")
+        self.end_headers()
+        self.wfile.write(data)

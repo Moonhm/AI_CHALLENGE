@@ -15,4 +15,5 @@ __pycache__/
 # API 키 등 비밀 값
 .env
 .env.*
+!.env.example
 .vercel

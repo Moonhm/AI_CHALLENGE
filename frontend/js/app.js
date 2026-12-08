@@ -4,10 +4,11 @@
 'use strict';
 
 /* ── 1. 설정 ─────────────────────────────────────────────── */
-// 외부 연동: API 키를 이 파일에 넣지 말 것 (누구나 볼 수 있음). 서버 쪽 프록시 주소만 적는다.
-// 응답 형식: {items:[{title, organization, url, description}]}. 빈 문자열이면 연동하지 않는다.
-const API_ENDPOINTS = { work24: '', saramin: '' };
-const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json' };
+// 외부 연동: API 키를 이 파일에 넣지 말 것 (누구나 볼 수 있음). 서버 쪽 중계 주소만 적는다.
+// work24: 고용24 중계 서버 함수 (저장소 맨 위 api/work24.py). 키는 Vercel 환경변수·.env 에 있다.
+// saramin: 응답 형식 {items:[{title, organization, url, description}]}. 빈 문자열이면 연동하지 않는다.
+const API_ENDPOINTS = { work24: 'api/work24', saramin: '' };
+const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json' };
 const PROGRAMS = [
   ['국민취업지원제도', '취업 상담 및 취업지원 서비스 안내'],
   ['국민내일배움카드', '직업훈련 및 역량 개발 지원 안내'],
@@ -288,9 +289,112 @@ function recommend() {
 }
 
 function renderLinks() {
-  $('#programList').innerHTML = PROGRAMS.map(([n, d]) => `<article><h3>${n}</h3><p>${d} · 모집 여부와 자격은 고용24에서 확인</p></article>`).join('');
-  loadExternal('work24', $('#programList')); loadExternal('saramin', $('#recruitList'));
+  $('#policyList').innerHTML = PROGRAMS.map(([n, d]) => `<article><h3>${n}</h3><p>${d} · 모집 여부와 자격은 고용24에서 확인</p></article>`).join('');
+  loadExternal('saramin', $('#recruitList'));
 }
+
+// 고용24 목록 (고용센터 프로그램 programs, 내일배움카드 훈련과정 training). 채용·취업지원 화면을 처음 열 때 불러온다.
+// 먼저 실시간 서버 함수(api/work24.py)를 부르고, 안 되면 (배포 사이트에 인증키 환경변수가 없을 때 등)
+// 미리 받아 둔 data/work24.json 을 쓴다. 그 파일은 python3 backend/build_work24.py 로 새로 만든다.
+const LIVE_SHOW = 6;                                  // 처음 보여줄 개수, 나머지는 '더 보기'
+const live = { programs: { type: '' }, training: {} };
+let liveStarted = false, work24Mode = '', work24Snap = null;
+const wd = s => { const [y, m, d] = s.split('-').map(Number); return '일월화수목금토'[new Date(y, m - 1, d).getDay()] };
+const md = s => s ? `${+s.slice(5, 7)}.${+s.slice(8, 10)} (${wd(s)})` : '';
+const todayKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+// 고용센터 프로그램 주제: 제목·과정명에 아래 낱말이 있으면 그 주제 (위에서부터 먼저 맞는 것). 없으면 진로·취업전략.
+// 카드 색과 위쪽 거르기 버튼에 쓴다. 색은 style.css 7번 구역 .pgm-card.<주제>
+const PGM_TOPICS = [
+  ['doc', '서류·면접', ['이력서', '자기소개서', '자소서', '구직서류', '입사서류', '면접', '이미지', '스피치', '취업계획서']],
+  ['mind', '마음건강', ['스트레스', '마음', '정신', '건강', '우울', '생명', '자살', '자존감', '웃음', '긍정', '마인드']],
+  ['money', '금융·신용', ['금융', '신용', '연금', '월급', '재무', '사기', '피싱', '자산', '소비', '채무', '부채', '경제', '서민', '지출', '상속', '복지']],
+  ['work', '직장생활·노동법', ['근로', '노동', '최저임금', '비즈니스', '매너', '에티켓', '직장', '소통', '대인관계', '대화', '안전']],
+  ['career', '진로·취업전략', []],
+];
+const PGM_LABEL = Object.fromEntries(PGM_TOPICS.map(([k, label]) => [k, label]));
+PGM_LABEL.youth = '청년 대상';   // 거르기 버튼에만 쓰는 특별 항목 (카드에는 노란 '청년' 표시)
+const pgmTopic = x => { const s = x.title + ' ' + x.category; return (PGM_TOPICS.find(([, , words]) => words.some(w => s.includes(w))) || PGM_TOPICS[PGM_TOPICS.length - 1])[0] };
+const pgmIs = (x, key) => key === 'youth' ? x.youth : pgmTopic(x) === key;
+const LIVE_ROW = {
+  programs: x => {
+    const t = pgmTopic(x), multi = x.end && x.end !== x.start;
+    const days = multi ? Math.round((new Date(x.end) - new Date(x.start)) / 864e5) + 1 : 1;
+    return `<article class="pgm-card ${t}"><div class="pgm-date"><b>${+x.start.slice(5, 7)}.${+x.start.slice(8, 10)}</b><span>${wd(x.start)}요일</span>${multi ? `<small>~ ${+x.end.slice(5, 7)}.${+x.end.slice(8, 10)}</small>` : ''}</div>`
+      + `<div><div class="pgm-top"><span class="pgm-tag">${PGM_LABEL[t]}</span>${x.youth ? '<span class="pgm-tag youth">청년</span>' : ''}<span>${esc(x.time)}${multi ? ` 시작 · ${days}일 과정` : x.hours ? ' · ' + esc(x.hours) : ''}</span></div>`
+      + `<h3>${esc(x.title)}</h3><p class="pgm-center">${esc(x.center)}${x.category !== '취업특강' ? ' · ' + esc(x.category) : ''}</p>`
+      + `${x.target ? `<p>대상: ${esc(x.target)}</p>` : ''}${x.place ? `<p>장소: ${esc(x.place)}</p>` : ''}</div></article>`;
+  },
+  training: x => `<article class="live-item"><div class="live-when"><b>${md(x.start)}</b><span>시작</span><span>${x.end ? '~ ' + md(x.end) : ''}</span></div>`
+    + `<div><h3>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</h3><p>${esc(x.institution)}${x.address ? ' · ' + esc(x.address) : ''}</p>`
+    + `<p>${[x.type, x.capacity ? `정원 ${x.capacity}명` : '', x.score ? `만족도 ${x.score}점` : ''].filter(Boolean).map(esc).join(' · ')}</p></div></article>`,
+};
+const LIVE_EMPTY = { programs: '곧 열리는 프로그램이 없습니다. 다른 지역을 골라 보세요.', training: '조건에 맞는 과정이 없습니다. 검색어나 지역을 바꿔 보세요.' };
+function setWork24Mode(mode, updated) {   // 제목 옆 표시: 실시간이면 '고용24 실시간', 미리 받은 자료면 받은 날짜
+  work24Mode = mode;
+  document.querySelectorAll('[data-w24-chip]').forEach(c => {
+    c.classList.toggle('on', mode === 'live');
+    c.textContent = mode === 'live' ? '고용24 실시간' : `고용24 · ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 기준`;
+  });
+}
+async function fetchWork24(kind, params) {
+  if (work24Mode !== 'snapshot') {
+    try {
+      const r = await fetch(API_ENDPOINTS.work24 + '?' + new URLSearchParams({ kind, ...params }));
+      const body = await r.json().catch(() => null);
+      if (r.ok && body && Array.isArray(body.items)) { setWork24Mode('live'); return body }
+    } catch (e) { /* 아래에서 미리 받은 자료로 */ }
+  }
+  if (!work24Snap) work24Snap = fetch(DATA_FILES.work24).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json() }).catch(e => { work24Snap = null; throw e });
+  const snap = await work24Snap;
+  setWork24Mode('snapshot', snap.updated);
+  const body = snap[kind] && snap[kind][kind === 'programs' ? params.region : params.area];
+  if (!body) throw Error('미리 받아 둔 자료에 없는 조건');
+  if (kind === 'training' && params.q) {   // 미리 받은 자료는 화면에서 바로 검색한다
+    const q = params.q.toLowerCase(), items = body.items.filter(x => (x.title + ' ' + x.institution).toLowerCase().includes(q));
+    return { ...body, items, total: items.length, searched: true };
+  }
+  return body;
+}
+async function loadLive(kind, params) {
+  const st = live[kind], seq = st.seq = (st.seq || 0) + 1, list = $('#' + kind + 'List');
+  list.innerHTML = '<p class="note">고용24에서 불러오는 중…</p>';
+  $('#' + kind + 'More').hidden = true; $('#' + kind + 'Count').textContent = '';
+  try {
+    const body = await fetchWork24(kind, params);
+    if (seq !== st.seq) return;                       // 그사이 조건을 바꿔 다시 불렀으면 이 결과는 버린다
+    st.body = body; st.all = false; drawLive(kind);
+  } catch (e) {
+    if (seq !== st.seq) return;
+    list.innerHTML = `<p class="note">고용24 자료를 불러오지 못했습니다. <a href="https://www.work24.go.kr/" target="_blank" rel="noopener">고용24</a>에서 직접 확인해 주세요. (${esc(e.message)})</p>`;
+  }
+}
+function drawLive(kind) {
+  const st = live[kind], more = $('#' + kind + 'More'), today = todayKST();
+  // 이미 시작한 것은 뺀다 (미리 받은 자료는 시간이 지나면 지난 일정이 섞이므로)
+  const items = kind === 'programs'
+    ? st.body.items.filter(x => !x.startAt || new Date(x.startAt + ':00+09:00') > Date.now())
+    : st.body.items.filter(x => !x.start || x.start > today);
+  let shown = items;
+  if (kind === 'programs') {
+    const n = { '': items.length };
+    items.forEach(x => { const t = pgmTopic(x); n[t] = (n[t] || 0) + 1; if (x.youth) n.youth = (n.youth || 0) + 1 });
+    if (!n[st.type]) st.type = '';
+    $('#programsFilter').innerHTML = [['', '전체'], ...PGM_TOPICS.map(([k]) => [k, PGM_LABEL[k]]), ['youth', PGM_LABEL.youth]].filter(([k]) => !k || n[k])
+      .map(([k, label]) => `<button type="button" data-type="${k}" class="${k}" aria-pressed="${st.type === k}">${k ? '<i></i>' : ''}${label} ${n[k] || 0}</button>`).join('');
+    if (st.type) shown = items.filter(x => pgmIs(x, st.type));
+  }
+  $('#' + kind + 'List').innerHTML = (st.all ? shown : shown.slice(0, LIVE_SHOW)).map(LIVE_ROW[kind]).join('') || `<p class="note">${LIVE_EMPTY[kind]}</p>`;
+  more.hidden = shown.length <= LIVE_SHOW;
+  more.textContent = st.all ? '접기' : `전체 ${shown.length}개 보기`;
+  const b = st.body;
+  $('#' + kind + 'Count').innerHTML = kind === 'programs'
+    ? (items.length ? `${md(items[0].start)} ~ ${md(items[items.length - 1].start)} · 프로그램 <strong>${items.length}개</strong>` : '')
+    : b.searched ? `미리 받아 둔 과정 중 검색 결과 <strong>${fmt(items.length)}개</strong>`
+    : b.items.length >= b.total ? `조건에 맞는 과정 <strong>${fmt(items.length)}개</strong>`
+    : `조건에 맞는 과정 <strong>${fmt(b.total)}개</strong> 중 시작일이 가까운 ${items.length}개`;
+}
+const loadPrograms = () => loadLive('programs', { region: $('#programsRegion').value });
+const loadTraining = () => loadLive('training', { area: $('#trainingArea').value, q: $('#trainingQuery').value.trim() });
 function searchSaramin() {
   const q = $('#recruitQuery').value.trim();
   if (!q) { $('#recruitList').innerHTML = '<p class="note">검색할 직무를 입력해 주세요.</p>'; $('#recruitQuery').focus(); return }
@@ -316,6 +420,7 @@ let pendingScroll = null;   // 다른 화면으로 옮긴 뒤 스크롤할 대�
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   VIEWS.forEach(x => $('#v-' + x).hidden = x !== v);
+  if (v === 'links' && !liveStarted) { liveStarted = true; loadPrograms(); loadTraining(); }
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
 }
 function scrollToTarget(target) { requestAnimationFrame(() => requestAnimationFrame(() => { const el = $(target); if (el) el.scrollIntoView({ block: 'start' }) })) }
@@ -345,6 +450,11 @@ function bindEvents() {
   $('#recommend').onclick = recommend;
   $('#recruitSearch').onclick = searchSaramin;
   $('#recruitQuery').onkeydown = e => { if (e.key === 'Enter') searchSaramin() };
+  $('#programsRegion').onchange = loadPrograms;
+  $('#trainingArea').onchange = loadTraining;
+  $('#trainingForm').onsubmit = e => { e.preventDefault(); loadTraining() };
+  ['programs', 'training'].forEach(k => $('#' + k + 'More').onclick = () => { live[k].all = !live[k].all; drawLive(k) });
+  $('#programsFilter').onclick = e => { const b = e.target.closest('button[data-type]'); if (b) { live.programs.type = b.dataset.type; live.programs.all = false; drawLive('programs') } };
   $('#deptSel').onchange = e => setDept(e.target.value);
   $('#guideDept').onchange = e => setDept(e.target.value);
   $('#jobSeg').querySelectorAll('button').forEach(b => b.onclick = () => { state.jobKey = b.dataset.k; state.jobAll = false; renderJobs() });
