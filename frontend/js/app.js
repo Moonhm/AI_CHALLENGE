@@ -8,7 +8,7 @@
 // work24: 고용24 중계 서버 함수 (저장소 맨 위 api/work24.py). 키는 Vercel 환경변수·.env 에 있다.
 // saramin: 응답 형식 {items:[{title, organization, url, description}]}. 빈 문자열이면 연동하지 않는다.
 const API_ENDPOINTS = { work24: 'api/work24', saramin: '' };
-const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json' };
+const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json', work24Areas: 'data/work24_areas.json' };
 const PROGRAMS = [
   ['국민취업지원제도', '취업 상담 및 취업지원 서비스 안내'],
   ['국민내일배움카드', '직업훈련 및 역량 개발 지원 안내'],
@@ -299,6 +299,33 @@ function renderLinks() {
 const LIVE_SHOW = 6;                                  // 처음 보여줄 개수, 나머지는 '더 보기'
 const live = { programs: { type: '' }, training: {} };
 let liveStarted = false, work24Mode = '', work24Snap = null;
+// 지역 기준은 고용24 와 같다: 훈련과정은 시·도 → 시·군·구, 고용센터 프로그램은 지방고용노동청 → 고용센터
+let work24Areas = { programs: [], training: [] };  // data/work24_areas.json (backend/build_work24.py 가 만듦)
+const DEFAULT_OFFICE = '18000', DEFAULT_AREA1 = '41', DEFAULT_AREA2 = '41110';  // 경기청, 경기 수원시
+const opts = (list, sel) => list.map(([v, label, off]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}${off ? ' disabled' : ''}>${esc(label)}</option>`).join('');
+const officeOf = code => work24Areas.programs.find(o => o.code === code);
+const sidoOf = code => work24Areas.training.find(a => a.code === code);
+function fillArea2(sel = '') {   // 시·도를 고르면 그 아래 시·군·구 목록
+  const a = sidoOf($('#trainingArea1').value), s = $('#trainingArea2');
+  s.innerHTML = opts([['', a ? `${a.name} 전체` : '전체'], ...(a ? a.subs : [])], sel);
+  s.disabled = !a;
+}
+function fillCenters(counts) {   // 청을 고르면 그 아래 고용센터 목록 (곧 열리는 프로그램 수, 없으면 고를 수 없음)
+  const o = officeOf($('#programsOffice').value), s = $('#programsCenter'), sel = s.value;
+  s.innerHTML = opts([['', o ? '전체 고용센터' : '전국 고용센터'], ...(o ? o.centers.map(([, n]) => [n, `${n} (${counts[n] || 0})`, !counts[n] && n !== sel]) : [])], sel);
+  s.disabled = !o;
+}
+async function initLive() {
+  try {
+    const r = await fetch(DATA_FILES.work24Areas);
+    if (r.ok) work24Areas = await r.json();
+  } catch (e) { /* 목록이 없으면 '전국' 만 고를 수 있다 */ }
+  $('#programsOffice').innerHTML = opts([['', '전국'], ...work24Areas.programs.map(o => [o.code, `${o.area} (${o.name.replace('지방고용노동청', '청')})`])], officeOf(DEFAULT_OFFICE) ? DEFAULT_OFFICE : '');
+  fillCenters({});
+  $('#trainingArea1').innerHTML = opts([['', '전국'], ...work24Areas.training.map(a => [a.code, a.name])], sidoOf(DEFAULT_AREA1) ? DEFAULT_AREA1 : '');
+  fillArea2(DEFAULT_AREA2);
+  loadPrograms(); loadTraining();
+}
 const wd = s => { const [y, m, d] = s.split('-').map(Number); return '일월화수목금토'[new Date(y, m - 1, d).getDay()] };
 const md = s => s ? `${+s.slice(5, 7)}.${+s.slice(8, 10)} (${wd(s)})` : '';
 const todayKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -328,7 +355,7 @@ const LIVE_ROW = {
     + `<div><h3>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</h3><p>${esc(x.institution)}${x.address ? ' · ' + esc(x.address) : ''}</p>`
     + `<p>${[x.type, x.capacity ? `정원 ${x.capacity}명` : '', x.score ? `만족도 ${x.score}점` : ''].filter(Boolean).map(esc).join(' · ')}</p></div></article>`,
 };
-const LIVE_EMPTY = { programs: '곧 열리는 프로그램이 없습니다. 다른 지역을 골라 보세요.', training: '조건에 맞는 과정이 없습니다. 검색어나 지역을 바꿔 보세요.' };
+const LIVE_EMPTY = { programs: '곧 열리는 프로그램이 없습니다. 다른 지역이나 고용센터를 골라 보세요.', training: '조건에 맞는 과정이 없습니다. 검색어나 지역을 바꿔 보세요.' };
 function setWork24Mode(mode, updated) {   // 제목 옆 표시: 실시간이면 '고용24 실시간', 미리 받은 자료면 받은 날짜
   work24Mode = mode;
   document.querySelectorAll('[data-w24-chip]').forEach(c => {
@@ -347,11 +374,23 @@ async function fetchWork24(kind, params) {
   if (!work24Snap) work24Snap = fetch(DATA_FILES.work24).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json() }).catch(e => { work24Snap = null; throw e });
   const snap = await work24Snap;
   setWork24Mode('snapshot', snap.updated);
-  const body = snap[kind] && snap[kind][kind === 'programs' ? params.region : params.area];
-  if (!body) throw Error('미리 받아 둔 자료에 없는 조건');
-  if (kind === 'training' && params.q) {   // 미리 받은 자료는 화면에서 바로 검색한다
-    const q = params.q.toLowerCase(), items = body.items.filter(x => (x.title + ' ' + x.institution).toLowerCase().includes(q));
-    return { ...body, items, total: items.length, searched: true };
+  if (kind === 'programs') {   // 전국은 청 7곳을 합친다
+    const parts = params.top ? [snap.programs[params.top]] : Object.values(snap.programs);
+    if (!parts[0]) throw Error('미리 받아 둔 자료에 없는 지역');
+    return { items: parts.flatMap(p => p.items).sort((a, b) => (a.startAt || a.start).localeCompare(b.startAt || b.start)) };
+  }
+  // 훈련과정: 그 지역을 통째로 받아 둔 게 있으면 그대로, 없으면 시·도 자료에서 시·군·구로 거른다 (일부만 있음)
+  let body = snap.training[params.area2 ? `${params.area1}-${params.area2}` : params.area1];
+  if (!body && params.area2) {
+    const a = sidoOf(params.area1), name = (a && a.subs.find(s => s[0] === params.area2) || [])[1];
+    const codes = new Set([params.area2, ...(a ? a.subs.filter(s => name && s[1].startsWith(name + ' ')).map(s => s[0]) : [])]);
+    const base = snap.training[params.area1];
+    if (base) body = { ...base, items: base.items.filter(x => codes.has(x.areaCd)), partial: true };
+  }
+  if (!body) throw Error('미리 받아 둔 자료에 없는 지역');
+  if (params.q) {   // 미리 받은 자료는 화면에서 바로 검색한다
+    const q = params.q.toLowerCase();
+    body = { ...body, items: body.items.filter(x => (x.title + ' ' + x.institution).toLowerCase().includes(q)), partial: true };
   }
   return body;
 }
@@ -371,11 +410,16 @@ async function loadLive(kind, params) {
 function drawLive(kind) {
   const st = live[kind], more = $('#' + kind + 'More'), today = todayKST();
   // 이미 시작한 것은 뺀다 (미리 받은 자료는 시간이 지나면 지난 일정이 섞이므로)
-  const items = kind === 'programs'
+  let items = kind === 'programs'
     ? st.body.items.filter(x => !x.startAt || new Date(x.startAt + ':00+09:00') > Date.now())
     : st.body.items.filter(x => !x.start || x.start > today);
   let shown = items;
   if (kind === 'programs') {
+    const byCenter = {};
+    items.forEach(x => byCenter[x.center] = (byCenter[x.center] || 0) + 1);
+    fillCenters(byCenter);
+    const center = $('#programsCenter').value;
+    if (center) shown = items = items.filter(x => x.center === center);
     const n = { '': items.length };
     items.forEach(x => { const t = pgmTopic(x); n[t] = (n[t] || 0) + 1; if (x.youth) n.youth = (n.youth || 0) + 1 });
     if (!n[st.type]) st.type = '';
@@ -389,12 +433,12 @@ function drawLive(kind) {
   const b = st.body;
   $('#' + kind + 'Count').innerHTML = kind === 'programs'
     ? (items.length ? `${md(items[0].start)} ~ ${md(items[items.length - 1].start)} · 프로그램 <strong>${items.length}개</strong>` : '')
-    : b.searched ? `미리 받아 둔 과정 중 검색 결과 <strong>${fmt(items.length)}개</strong>`
+    : b.partial ? `미리 받아 둔 과정 중 조건에 맞는 과정 <strong>${fmt(items.length)}개</strong> (전체는 고용24 훈련 통합검색에서)`
     : b.items.length >= b.total ? `조건에 맞는 과정 <strong>${fmt(items.length)}개</strong>`
     : `조건에 맞는 과정 <strong>${fmt(b.total)}개</strong> 중 시작일이 가까운 ${items.length}개`;
 }
-const loadPrograms = () => loadLive('programs', { region: $('#programsRegion').value });
-const loadTraining = () => loadLive('training', { area: $('#trainingArea').value, q: $('#trainingQuery').value.trim() });
+const loadPrograms = () => loadLive('programs', { top: $('#programsOffice').value });
+const loadTraining = () => loadLive('training', { area1: $('#trainingArea1').value, area2: $('#trainingArea2').value, q: $('#trainingQuery').value.trim() });
 function searchSaramin() {
   const q = $('#recruitQuery').value.trim();
   if (!q) { $('#recruitList').innerHTML = '<p class="note">검색할 직무를 입력해 주세요.</p>'; $('#recruitQuery').focus(); return }
@@ -420,7 +464,7 @@ let pendingScroll = null;   // 다른 화면으로 옮긴 뒤 스크롤할 대�
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   VIEWS.forEach(x => $('#v-' + x).hidden = x !== v);
-  if (v === 'links' && !liveStarted) { liveStarted = true; loadPrograms(); loadTraining(); }
+  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); }
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
 }
 function scrollToTarget(target) { requestAnimationFrame(() => requestAnimationFrame(() => { const el = $(target); if (el) el.scrollIntoView({ block: 'start' }) })) }
@@ -450,8 +494,10 @@ function bindEvents() {
   $('#recommend').onclick = recommend;
   $('#recruitSearch').onclick = searchSaramin;
   $('#recruitQuery').onkeydown = e => { if (e.key === 'Enter') searchSaramin() };
-  $('#programsRegion').onchange = loadPrograms;
-  $('#trainingArea').onchange = loadTraining;
+  $('#programsOffice').onchange = () => { $('#programsCenter').value = ''; loadPrograms() };
+  $('#programsCenter').onchange = () => { live.programs.all = false; drawLive('programs') };
+  $('#trainingArea1').onchange = () => { fillArea2(); loadTraining() };
+  $('#trainingArea2').onchange = loadTraining;
   $('#trainingForm').onsubmit = e => { e.preventDefault(); loadTraining() };
   ['programs', 'training'].forEach(k => $('#' + k + 'More').onclick = () => { live[k].all = !live[k].all; drawLive(k) });
   $('#programsFilter').onclick = e => { const b = e.target.closest('button[data-type]'); if (b) { live.programs.type = b.dataset.type; live.programs.all = false; drawLive('programs') } };

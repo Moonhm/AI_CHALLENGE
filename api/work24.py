@@ -3,8 +3,12 @@
 인증키를 화면(frontend/) 코드에 넣으면 누구나 볼 수 있으므로, 이 함수가 키를 들고 고용24에 대신 묻고
 화면에는 필요한 칸만 JSON 으로 돌려준다.
 
-  /api/work24?kind=programs&region=gg            고용센터 취업특강·프로그램 (오늘부터 14일)
-  /api/work24?kind=training&area=suwon&q=데이터   국민내일배움카드 훈련과정 (내일부터 60일 안에 시작)
+  /api/work24?kind=programs&top=18000                       고용센터 취업특강·프로그램 (오늘부터 14일)
+  /api/work24?kind=training&area1=41&area2=41110&q=데이터   국민내일배움카드 훈련과정 (내일부터 60일 안에 시작)
+
+  지역 기준은 고용24 와 같다 (목록: frontend/data/work24_areas.json, backend/build_work24.py 가 만듦).
+  - top: 관할 지방고용노동청 코드 (예: 18000 경기청). 비우면 전국. 고용센터별 거르기는 화면에서 한다.
+  - area1: 훈련지역 시·도 코드 (예: 41 경기), area2: 시·군·구 코드 (예: 41110 수원시). 비우면 전체.
 
 - 배포(Vercel): 저장소 맨 위 api/ 폴더의 이 파일이 그대로 /api/work24 서버 함수가 된다.
   키는 Vercel 프로젝트 Settings → Environment Variables 에 넣는다 (README 'API 연결' 참고).
@@ -30,10 +34,8 @@ TRAINING_DAYS = 60
 TRAINING_PAGE = 30
 CACHE_SECONDS = 3 * 3600
 
-# 고용센터 관할 청 코드 (고용24 '고용지청/센터코드' 표). 수원고용센터는 경기지방고용노동청(18000) 소속
-REGIONS = {"gg": "18000", "seoul": "12010", "incheon": "15000", "all": ""}
-# 훈련지역 코드 (대분류, 중분류). 41110 = 경기 수원시
-AREAS = {"suwon": ("41", "41110"), "gg": ("41", ""), "seoul": ("11", ""), "all": ("", "")}
+# 고용센터 관할 지방고용노동청 코드 (고용24 '고용지청/센터코드' 표, data/work24_centers.json). 수원고용센터는 경기청(18000)
+OFFICES = ("12010", "13000", "14010", "15000", "16000", "17000", "18000")
 # 대학생 대상이 아닌 프로그램은 뺀다. '기타(인별)'은 개인 상담 일정이라 대상 칸에 사람 이름이 들어 있다
 SKIP_WORDS = ("기타(인별)", "신중년", "중장년", "중고령", "고령", "시니어", "5060", "40대", "40세이상", "40세 이상",
               "55세", "100세", "백세", "노후", "인생 2막", "인생2막")
@@ -69,8 +71,8 @@ def _ymd(s):
     return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else ""
 
 
-def programs(region="gg", n_days=PROGRAM_DAYS):
-    top = REGIONS.get(region, REGIONS["gg"])
+def programs(top="", n_days=PROGRAM_DAYS):
+    top = top if top in OFFICES else ""
     today = datetime.now(KST).date()
     days = [today + timedelta(days=d) for d in range(n_days)]
 
@@ -105,11 +107,12 @@ def programs(region="gg", n_days=PROGRAM_DAYS):
             "_sort": (f["pgmStdt"], hour24, mm),
         })
     items.sort(key=lambda x: x.pop("_sort"))
-    return {"region": region if region in REGIONS else "gg", "from": str(days[0]), "to": str(days[-1]), "items": items}
+    return {"top": top, "from": str(days[0]), "to": str(days[-1]), "items": items}
 
 
-def training(area="suwon", q="", page_size=TRAINING_PAGE, pages=1):
-    a1, a2 = AREAS.get(area, AREAS["suwon"])
+def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1):
+    a1 = area1 if len(area1) == 2 and area1.isdigit() else ""
+    a2 = area2 if a1 and len(area2) == 5 and area2.isdigit() and area2.startswith(a1) else ""
     q = q.strip()[:30]
     today = datetime.now(KST).date()
     p = {"returnType": "JSON", "outType": "1", "pageNum": 1, "pageSize": page_size,
@@ -145,11 +148,11 @@ def training(area="suwon", q="", page_size=TRAINING_PAGE, pages=1):
         items.append({
             "title": g("title"), "institution": g("subTitle"), "address": g("address"),
             "url": link if link.startswith("https://www.work24.go.kr/") else "",
-            "start": _ymd(g("traStartDate")), "end": _ymd(g("traEndDate")),
+            "start": _ymd(g("traStartDate")), "end": _ymd(g("traEndDate")), "areaCd": g("trngAreaCd"),
             "type": g("trainTarget"), "score": score if score > 0 else None,
             "capacity": int(g("yardMan")) if g("yardMan").isdigit() else None,
         })
-    return {"area": area if area in AREAS else "suwon", "q": q, "total": int(total) if total.isdigit() else len(items), "items": items}
+    return {"area1": a1, "area2": a2, "q": q, "total": int(total) if total.isdigit() else len(items), "items": items}
 
 
 def handle(query):
@@ -158,9 +161,9 @@ def handle(query):
     kind = arg("kind")
     try:
         if kind == "programs":
-            return 200, programs(arg("region", "gg")), CACHE_SECONDS
+            return 200, programs(arg("top")), CACHE_SECONDS
         if kind == "training":
-            return 200, training(arg("area", "suwon"), arg("q")), CACHE_SECONDS
+            return 200, training(arg("area1"), arg("area2"), arg("q")), CACHE_SECONDS
         return 400, {"error": "kind 는 programs 또는 training 이어야 합니다"}, 0
     except Work24Error as e:
         return 503, {"error": str(e)}, 0

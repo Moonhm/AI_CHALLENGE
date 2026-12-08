@@ -19,13 +19,14 @@ AI_CHALLENGE/
 │   └── work24.py        고용24 Open API 중계: 인증키를 숨기고 대신 불러온다
 ├── backend/             백엔드: 자료 변환·검사, 미리보기 서버
 │   ├── build_data.py    data/ 원본 → frontend/data/*.json (오류 검사 포함)
-│   ├── build_work24.py  고용24 자료를 미리 받아 frontend/data/work24.json 으로 저장
+│   ├── build_work24.py  고용24 자료·지역 목록을 미리 받아 frontend/data/work24*.json 으로 저장
 │   ├── server.py        6000번 포트 미리보기 서버 (data/ 가 바뀌면 자동 반영, /api/work24 포함)
 │   └── requirements.txt 필요한 파이썬 패키지 (openpyxl)
 ├── data/                데이터 원본: 내용을 바꿀 때는 여기만 고친다
 │   ├── 수원대_학과별_가상졸업생_840명.xlsx   가상 졸업생 사례 (시연용 합성 데이터)
 │   ├── school_stats.json                    학교 공시·취업현황 통계
-│   └── job_groups.json                      직무 가이드의 분야 묶음·관심사 추천 규칙
+│   ├── job_groups.json                      직무 가이드의 분야 묶음·관심사 추천 규칙
+│   └── work24_centers.json                  고용24 공식 지방고용노동청·고용센터 코드표
 ├── archive/             예전 버전 보관 (배포되지 않음)
 │   └── prototype.html   첫 프로토타입 '취업 길잡이'
 ├── .env.example         API 인증키 이름 견본 (실제 키는 .env 에, 깃에 올리지 않음)
@@ -99,15 +100,26 @@ python3 backend/server.py --port 8000  # 내 컴퓨터: http://localhost:8000/
 python3 backend/build_work24.py   # .env 의 키로 고용24 를 불러 frontend/data/work24.json 저장 (약 130번 호출)
 ```
 
-- 고용센터 프로그램은 오늘부터 30일, 훈련과정은 수원 전체 + 경기·서울·전국은 시작일이 가까운 100개씩 받습니다.
+- 고용센터 프로그램은 청 7곳 × 오늘부터 30일, 훈련과정은 시·도마다 시작일이 가까운 100개 + 수원시 전체를 받습니다.
+  그래서 ②일 때 수원시 말고 다른 시·군·구를 고르거나 검색하면 받아 둔 것 중에서만 찾습니다 (화면에 그렇게 표시).
+- 지역 목록(`frontend/data/work24_areas.json`)도 같이 새로 만듭니다.
+
+### 지역 나누는 기준 (고용24 와 같음)
+
+| 목록 | 1단계 | 2단계 | 출처 |
+|---|---|---|---|
+| 내일배움카드 훈련과정 | 시·도 16곳 (전남광주·전북 등 고용24 코드) | 시·군·구 | 고용24 훈련 검색 화면의 지역 목록 (`build_work24.py` 가 받아 옴) |
+| 고용센터 프로그램 | 지방고용노동청 7곳 (예: 경기청, 중부청=인천·강원) | 고용센터 | 고용24 Open API 고용지청/센터코드 표 (`data/work24_centers.json`) |
+
+기본 선택은 경기 → 수원시, 경기청 → 전체 고용센터입니다 (`frontend/js/app.js` 의 `DEFAULT_OFFICE`, `DEFAULT_AREA1·2`).
 - 지난 일정은 화면에서 자동으로 빠지므로, 오래되면 (특히 발표 전에) 다시 실행하고 `frontend/data/work24.json` 을 커밋·푸시합니다.
 
 ### 키 이름
 
 | 환경변수 이름 | 고용24 API 이름 | 쓰는 곳 |
 |---|---|---|
-| `WORK24_PROGRAM_KEY` | 구직자취업역량 강화프로그램 | 고용센터 취업특강·프로그램 (경기 기본, 실시간 14일) |
-| `WORK24_TRAINING_KEY` | 국민내일배움카드 훈련과정 | 내일배움카드 훈련과정 (수원 기본, 60일) |
+| `WORK24_PROGRAM_KEY` | 구직자취업역량 강화프로그램 | 고용센터 취업특강·프로그램 (실시간은 14일) |
+| `WORK24_TRAINING_KEY` | 국민내일배움카드 훈련과정 | 내일배움카드 훈련과정 (내일부터 60일 안에 시작) |
 
 - **배포 사이트 (①로 바꾸려면):** Vercel 프로젝트(deil2 계정의 ai_challenge) → Settings → Environment Variables 에 위 이름과 키 값을 넣는다.
   넣은 뒤에는 **다시 배포해야** 적용된다 (Deployments → 맨 위 배포 ⋯ → Redeploy, 또는 아무 커밋이나 푸시).
