@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="수원대학교 졸업생의 취업 현황과 직무별 준비 정보를 학과별로 살펴보는 사이트">
+<title>선배 어디가 | 수원대학교 취업정보</title>
+<link rel="icon" href="data:,">
+<!-- 주소가 /<아이디> 처럼 / 없이 끝나면 아래 상대 경로(css/, js/, data/)가 깨지므로 / 를 붙인다 -->
+<script>if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
+<link rel="stylesheet" href="css/style.css">
+<script src="js/app.js" defer></script>
+</head>
+<body>
+<!--
+  화면 구조(HTML)만 있는 파일입니다.
+  - 디자인: css/style.css      - 동작: js/app.js
+  - 숫자·목록: data/*.json (backend/build_data.py 가 data/ 원본에서 자동 생성, 직접 수정 금지)
+  - 경로는 모두 상대 경로로 둔다 (실습 서버 주소 /<아이디>/ 아래에서도 열리도록).
+-->
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <a class="wordmark" href="#home">선배 어디가</a><span class="brand-sub">수원대학교 취업정보</span>
+      <button type="button" id="savedNav" class="saved-nav" aria-label="즐겨찾기 열기"><span aria-hidden="true">☆</span> 즐겨찾기 <b id="savedCount">0</b></button>
+    </div>
+    <nav id="tabs">
+      <a href="#home">홈</a>
+      <a href="#paths">진출 지도</a>
+      <a href="#dept">학과 현황</a>
+      <a href="#guide">직무 가이드</a>
+      <a href="#links">채용·취업지원</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<p id="appStatus" class="note" role="status">자료를 불러오는 중입니다…</p>
+
+<!-- 0. 홈 -->
+<section class="view" id="v-home" hidden>
+  <div class="hero">
+    <div class="hero-copy">
+      <p class="home-kicker">수원대학교 취업정보</p>
+      <h1>선배들은 어디로 취업했을까?</h1>
+      <p>우리 학교 졸업생의 취업 현황과 직무별 준비 정보를 확인해 보세요.</p>
+      <div class="controls home-search">
+        <select id="homeDept" aria-label="학과 선택"></select>
+        <button id="homeGo" class="btn solid">학과 현황 보기</button>
+      </div>
+    </div>
+  </div>
+  <div class="kpis" id="homeKpis"></div>
+  <div class="home-section">
+    <h2 class="section-title">취업정보 살펴보기</h2>
+    <div class="home-links">
+      <a href="#paths" class="panel linkcard"><h2>진출 지도</h2><p>직무, 산업, 기업 유형별 취업 현황</p><span class="go">자세히 보기 →</span></a>
+      <a href="#dept" class="panel linkcard"><h2>학과 현황</h2><p>학과별 취업률과 취업 준비 사례</p><span class="go">자세히 보기 →</span></a>
+      <a href="#guide" class="panel linkcard"><h2>직무 가이드</h2><p>관심사에 맞는 직무와 준비 방법</p><span class="go">자세히 보기 →</span></a>
+      <a href="#links" class="panel linkcard"><h2>채용·취업지원</h2><p>국가 취업 프로그램 및 채용 정보</p><span class="go">자세히 보기 →</span></a>
+    </div>
+  </div>
+  <div class="panel saved-home">
+    <div class="headrow"><h2>내 관심 직무</h2><button class="text-button" type="button" id="homeSavedGo">즐겨찾기 전체 보기 →</button></div>
+    <div id="homeSavedList"></div>
+  </div>
+  <section class="view sources">
+    <div>
+      <h2>자료 출처 및 이용 안내</h2>
+      <p class="lede">학과 현황 및 진출 지도 통계는 학교에서 받은 「취업현황자료_22.2월~24.2월졸업생(3개년)」에서 가져왔습니다.</p>
+    </div>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>화면</th><th>사용한 시트</th><th>단위</th><th>기준</th></tr></thead>
+        <tbody>
+          <tr><td>학과 현황</td><td>23~25(최근3개년)</td><td>학과별</td><td>2023·2024·2025 공시 (21.8/22.2 ~ 23.8/24.2 졸업), 건강보험·국세 DB 연계, 각 전년 12/31 기준</td></tr>
+          <tr><td>진출 지도</td><td>기업정보, 직무정보, 취업현황요약</td><td>학교 전체</td><td>조사연도 2022~2024, 분석 대상자 <span data-stat="pathTotal">2,805</span>명</td></tr>
+          <tr><td>직무 가이드</td><td>직무정보, 자격정보, 취업현황요약</td><td>학교 전체</td><td>직무 분야 묶음과 자격증 연결은 팀이 정한 예시 규칙</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="row">
+      <div class="panel">
+        <h2>해석할 때 주의할 점</h2>
+        <ul style="margin:0;padding-left:18px;display:grid;gap:8px;font-size:14px">
+          <li>공시연도와 졸업연도가 다릅니다. 2025 공시는 23년 8월·24년 2월 졸업생입니다.</li>
+          <li>취업대상자가 적은 학과는 한두 명 차이로 취업률이 크게 바뀝니다. 그래서 3년 합산값을 기본으로 보여줍니다.</li>
+          <li>학과 시트의 취업자 합계(<span data-stat="deptEmpTotal">3,396</span>명)와 학교 전체 분석 대상자(<span data-stat="pathTotal">2,805</span>명), 직무 분류 인원(<span data-stat="jobTotal">2,441</span>명)은 기준이 서로 다릅니다.</li>
+          <li>학교 전체 자료는 특정 학과의 진출 분야를 뜻하지 않습니다.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>다음에 필요한 자료</h2>
+        <ul style="margin:0;padding-left:18px;display:grid;gap:8px;font-size:14px">
+          <li><b>학과 또는 단과대학 조건으로 다시 뽑은 기업·직무·자격 시트.</b> 확보하면 학과 현황의 빈 영역이 채워집니다.</li>
+          <li>교내 취업지원 프로그램 목록 (대상 학년, 신청 경로)</li>
+          <li>커리어넷 졸업생 멘토링 연결 방식과 공개 범위</li>
+          <li>재학생 설문 결과 (기능 우선순위 검증)</li>
+        </ul>
+        <p style="margin:14px 0 0"><a class="btn" href="https://www.suwon.ac.kr/index.html?menuno=816" target="_blank" rel="noopener">수원대 취업지원과 안내</a></p>
+      </div>
+    </div>
+    <p class="note">가상 졸업생 사례 <span data-stat="casesTotal">840</span>건은 서비스 시연용으로 생성한 별도 자료이며 실제 졸업생 정보가 아닙니다.</p>
+  </section>
+</section>
+
+<!-- 1. 학과 현황 -->
+<section class="view" id="v-dept" hidden>
+  <div>
+    <h1>우리 학과 취업 현황</h1>
+    <p class="lede">학과를 고르면 최근 3개년 졸업생의 취업률과 취업 형태를 학교 평균과 비교해 보여줍니다.</p>
+  </div>
+  <div class="controls"><div><label class="lbl" for="deptSel">학과 선택</label><select id="deptSel"></select></div><span id="sampleChip"></span></div>
+  <div class="kpis" id="deptKpis"></div>
+  <div class="row">
+    <div class="panel">
+      <h2>연도별 취업률</h2>
+      <div class="years" id="yearCols"></div>
+      <div class="ylab" id="yearLabs"></div>
+      <div class="legend"><span><i style="background:var(--mine)"></i>우리 학과</span><span><i style="background:none;border-top:2px dashed var(--fg);height:0;width:14px;border-radius:0"></i>학교 전체</span></div>
+    </div>
+    <div class="panel">
+      <h2>취업 형태 (3년 합산)</h2>
+      <div class="stack" id="typeStack"></div>
+      <div class="legend" id="typeLegend"></div>
+      <p class="note">취업률은 건강보험·국세 DB 연계 기준이며, 각 공시연도 전년 12월 31일 시점입니다.</p>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="headrow"><h2 id="peerTitle">같은 단과대학 비교</h2><span class="note">3년 합산 취업률 · 세로선은 학교 평균</span></div>
+    <div class="bars" id="peerBars"></div>
+  </div>
+  <div class="panel">
+    <div class="headrow"><h2>선배들의 취업 준비 사례</h2><span class="chip warn">가상 사례 · 실제 졸업생 아님</span></div>
+    <p class="note">학과별 <span data-stat="casesPerDept">15</span>명, 전체 <span data-stat="casesTotal">840</span>명의 가상 취업 사례입니다. 실제 졸업생 이력이나 취업 요건이 아닙니다. 활동명·수상 이력도 시연용으로 설정되었습니다.</p>
+    <div class="case-tools">
+      <div><label class="lbl" for="caseQuery">직무·자격증·활동 검색</label><input type="search" id="caseQuery" placeholder="예: 마케팅, SQLD, 해커톤"></div>
+      <div><label class="lbl" for="caseCompany">기업·기관 유형</label><select id="caseCompany"><option value="">전체</option></select></div>
+      <div><label class="lbl" for="caseYear">졸업연도</label><select id="caseYear"><option value="">전체</option></select></div>
+      <button class="btn" type="button" id="caseReset">초기화</button>
+    </div>
+    <div class="case-count" id="caseCount" aria-live="polite"></div>
+    <div id="caseCards" class="case-grid"></div>
+  </div>
+</section>
+
+<!-- 2. 진출 지도 -->
+<section class="view" id="v-paths" hidden>
+  <div>
+    <h1>수원대 졸업생은 어디로 갔을까</h1>
+    <p class="lede">수원대학교 전체 취업자의 기업 유형, 산업, 직무, 근무 지역, 급여 분포입니다. <span class="chip info" data-stat="pathChip">수원대 전체 · 2022~2024 조사</span></p>
+  </div>
+  <div class="kpis" id="pathKpis"></div>
+  <div class="panel">
+    <div class="headrow"><h2>직무</h2>
+      <div class="controls">
+        <div class="seg" id="jobSeg"><button data-k="jobL" aria-pressed="false">대분류</button><button data-k="jobM" aria-pressed="false">중분류</button><button data-k="jobS" aria-pressed="true">소분류</button></div>
+        <input type="search" id="jobSearch" placeholder="직무 검색 (예: 개발자)" aria-label="직무 검색">
+      </div>
+    </div>
+    <p class="note">관심 직무 옆 ☆를 눌러 즐겨찾기에 저장할 수 있습니다.</p>
+    <div class="bars" id="jobBars"></div>
+    <button class="more" id="jobMore"></button>
+    <p class="note">직무 분류 인원 합계 <span id="jobTotal"></span>명. 직무가 분류되지 않은 인원은 빠져 있어 다른 항목의 합계(<span data-stat="pathTotal">2,805</span>명)와 다릅니다.</p>
+  </div>
+  <div class="row">
+    <div class="panel"><h2>산업</h2><div class="bars" id="indBars"></div><button class="more" id="indMore"></button></div>
+    <div class="panel"><h2>기업 유형</h2><div class="bars" id="ctypeBars"></div></div>
+  </div>
+  <div class="row">
+    <div class="panel"><h2>근무 지역</h2><div class="bars" id="regionBars"></div></div>
+    <div class="panel"><h2>경기도 상세 (상위 10곳)</h2><div class="bars" id="ggBars"></div></div>
+  </div>
+  <div class="panel"><h2>월 급여 분포</h2><div class="bars" id="salBars"></div></div>
+</section>
+
+<!-- 3. 직무 가이드 -->
+<section class="view" id="v-guide" hidden>
+  <div>
+    <h1>희망 직무로 준비하기</h1>
+    <p class="lede">내 학과와 관심 직무 분야를 고르면 선배들의 진출 규모, 많이 가진 자격증, 단계별 준비 항목을 모아 보여줍니다.</p>
+  </div>
+  <div class="panel" id="savedPanel" tabindex="-1">
+    <div class="headrow"><h2>즐겨찾기</h2><span class="note" id="savedGuideCount"></span></div>
+    <p class="note">관심 있는 직무 옆 별표를 누르면 이곳에 저장됩니다.</p>
+    <div id="savedList"></div>
+    <p class="note" id="savedStorageNote">이 브라우저에 저장되며 로그인은 필요하지 않습니다.</p>
+    <span id="savedStatus" class="sr-only" role="status"></span>
+  </div>
+  <div class="panel advisor">
+    <div class="headrow"><h2>관심사로 직무 찾기</h2><span class="note">키워드 기반 추천</span></div>
+    <p class="lede">좋아하는 활동이나 관심 분야를 자유롭게 적어보세요.</p>
+    <textarea id="interest" placeholder="예: 숫자 분석을 좋아하고 병원이나 보건 분야에 관심이 있어요." rows="3"></textarea>
+    <div class="controls"><button class="btn solid" id="recommend">직무 추천 받기</button><span class="note">입력 내용은 외부에 전송되지 않습니다.</span></div>
+    <div id="recommendations" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+    <div class="controls" style="margin-bottom:14px"><div><label class="lbl" for="guideDept">내 학과</label><select id="guideDept"></select></div></div>
+    <label class="lbl" id="groupChipsLabel">관심 직무 분야</label>
+    <div class="chips" id="groupChips" role="group" aria-labelledby="groupChipsLabel"></div>
+  </div>
+  <div class="kpis" id="guideKpis"></div>
+  <div class="row">
+    <div class="panel"><h2>이 분야 세부 직무 (수원대 전체)</h2><div class="bars" id="gJobs"></div></div>
+    <div class="panel"><h2>관련 자격증 보유 인원 (수원대 전체)</h2><div class="bars" id="gCerts"></div><p class="note" id="gCertNote">분석 대상자 전체의 보유 인원입니다. 이 직무 취업자만 따로 센 수치는 아닙니다.</p></div>
+  </div>
+  <div class="panel">
+    <div class="headrow"><h2>준비 로드맵</h2><span class="chip warn">규칙 기반 예시 · 팀 검증 필요</span></div>
+    <div class="steps" id="steps"></div>
+  </div>
+  <div class="panel">
+    <h2>수원대 취업자 평균 스펙 (참고)</h2>
+    <div class="kpis" id="specKpis"></div>
+  </div>
+</section>
+
+<!-- 4. 채용·취업지원 -->
+<section class="view" id="v-links" hidden>
+  <div><h1>채용·취업지원</h1><p class="lede">국가 취업지원 프로그램과 채용 공고를 한곳에서 확인하세요.</p></div>
+  <div class="panel">
+    <div class="headrow"><h2>국가 취업지원 프로그램</h2><span class="chip info">고용24 · 연동 준비</span></div>
+    <div id="programList" class="resource-list"></div>
+    <a class="btn" href="https://www.work24.go.kr/" target="_blank" rel="noopener">고용24에서 확인</a>
+  </div>
+  <div class="panel">
+    <div class="headrow"><h2>채용 공고</h2><span class="chip info">사람인 · 연동 준비</span></div>
+    <p class="note">API 연결 전입니다. 실제 채용 공고를 임의로 표시하지 않습니다.</p>
+    <div class="controls"><input type="search" id="recruitQuery" placeholder="관심 직무 검색"><button class="btn solid" id="recruitSearch">사람인 검색</button></div>
+    <div id="recruitList"></div>
+  </div>
+  <div class="panel"><h2>교내 취업지원</h2><a class="btn" href="https://www.suwon.ac.kr/index.html?menuno=677" target="_blank" rel="noopener">수원대 취업공지</a></div>
+</section>
+</main>
+</body>
+</html>

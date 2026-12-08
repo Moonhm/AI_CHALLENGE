@@ -1,0 +1,2 @@
+# 백엔드(자료 빌드) 파이썬 패키지: pip install -r backend/requirements.txt
+openpyxl>=3.1
