@@ -329,6 +329,6 @@ body{font-synthesis:none}
   nav a,nav a:first-child{padding-inline:6px}
 }
 
-/* 6. 중요한 숫자 강조: 카드 큰 숫자(56개의 56 등)만 로고 "어디가"와 같은 노란색. 단위(개·명·건)는 원래 글자색 */
+/* 6. 중요한 숫자 강조: 카드 큰 숫자를 단위까지(56개, 65.3% 등) 로고 "어디가"와 같은 노란색으로 */
 :root{--hl:#E9B800}
 .kpi .v .hl{color:var(--hl)}
