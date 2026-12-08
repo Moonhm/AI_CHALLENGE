@@ -219,6 +219,20 @@
 <!-- 4. 채용·취업지원 -->
 <section class="view" id="v-links" hidden>
   <div><h1>채용·취업지원</h1><p class="lede">국가 취업지원 프로그램과 채용 공고를 한곳에서 확인하세요.</p></div>
+  <!-- 관심 직무 맞춤 정부 지원 과정: 즐겨찾기한 직무 → 직무 분야 → NCS 코드 → 고용24 훈련과정 점수 순 (app.js renderRecs) -->
+  <div class="panel rec-panel" id="recPanel" tabindex="-1">
+    <div class="headrow"><h2>내 관심 직무 맞춤 정부 지원 과정</h2><span class="chip w24" data-w24-chip>고용24 실시간 반영 중</span></div>
+    <p class="note">즐겨찾기한 직무와 관련된 국민내일배움카드 훈련과정을 수원·경기에서 두 달 안에 시작하는 것 중에서 골랐습니다.</p>
+    <div id="recList" aria-live="polite"></div>
+    <details class="rec-how"><summary>어떻게 골랐나요?</summary>
+      <ol>
+        <li>즐겨찾기한 직무를 직무 분야(예: 소프트웨어 개발자 → SW·데이터·보안)로 묶습니다.</li>
+        <li>그 분야와 같은 NCS 직무 분류의 훈련과정을 고용24에서 불러옵니다 (예: SW·데이터·보안 → NCS 정보통신).</li>
+        <li>과정마다 점수를 매깁니다. <b>관련도</b>: NCS 분야 일치 3점(세부 분류까지 맞으면 +1), 제목에 직무 관련 낱말 1개당 2점(최대 3개). <b>가산점</b>: 수원 2점·경기 1점, 한 달 안에 시작 1점, 만족도 90점 이상 0.5점.</li>
+        <li>직무마다 점수가 높은 3개를 보여주고, 카드 아래에 점수 근거를 적었습니다. 관련도 ●●●(8점 이상)가 가장 가깝습니다. 같은 과정의 여러 회차는 가장 빨리 시작하는 것 하나만 보여줍니다.</li>
+      </ol>
+    </details>
+  </div>
   <div class="panel">
     <div class="headrow"><h2>국가 취업지원 프로그램</h2><span class="chip info">고용24</span></div>
     <div id="policyList" class="resource-list"></div>

@@ -9,6 +9,7 @@
   지역 기준은 고용24 와 같다 (목록: frontend/data/work24_areas.json, backend/build_work24.py 가 만듦).
   - top: 관할 지방고용노동청 코드 (예: 18000 경기청). 비우면 전국. 고용센터별 거르기는 화면에서 한다.
   - area1: 훈련지역 시·도 코드 (예: 41 경기), area2: 시·군·구 코드 (예: 41110 수원시). 비우면 전체.
+  - ncs: NCS 직무 분류 코드 앞자리 2·4·6자리 (예: 20 정보통신, 0203 재무·회계). 관심 직무 맞춤 추천에 쓴다.
 
 - 배포(Vercel): 저장소 맨 위 api/ 폴더의 이 파일이 그대로 /api/work24 서버 함수가 된다.
   키는 Vercel 프로젝트 Settings → Environment Variables 에 넣는다 (README 'API 연결' 참고).
@@ -50,11 +51,14 @@ def _call(path, params, key_name):
     if not key:
         raise Work24Error(f"인증키가 설정되지 않았습니다 ({key_name})")
     url = BASE + path + "?" + urlencode({"authKey": key, **params})
-    try:
-        with urlopen(Request(url, headers={"User-Agent": "sunbae-eodiga/1.0"}), timeout=8) as r:
-            text = r.read().decode("utf-8")
-    except Exception as e:  # 주소에 키가 들어 있으므로 예외 내용을 그대로 내보내지 않는다
-        raise Work24Error(f"고용24 에 연결하지 못했습니다 ({type(e).__name__})") from None
+    for attempt in range(2):  # 고용24 가 가끔 늦게 답하므로 한 번 더 시도한다
+        try:
+            with urlopen(Request(url, headers={"User-Agent": "sunbae-eodiga/1.0"}), timeout=8) as r:
+                text = r.read().decode("utf-8")
+            break
+        except Exception as e:  # 주소에 키가 들어 있으므로 예외 내용을 그대로 내보내지 않는다
+            if attempt:
+                raise Work24Error(f"고용24 에 연결하지 못했습니다 ({type(e).__name__})") from None
     if text.lstrip().startswith("<"):
         root = ET.fromstring(text)
         err = (root.findtext("error") or root.findtext("message") or "").strip()
@@ -110,9 +114,10 @@ def programs(top="", n_days=PROGRAM_DAYS):
     return {"top": top, "from": str(days[0]), "to": str(days[-1]), "items": items}
 
 
-def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1):
+def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1, ncs=""):
     a1 = area1 if len(area1) == 2 and area1.isdigit() else ""
     a2 = area2 if a1 and len(area2) == 5 and area2.isdigit() and area2.startswith(a1) else ""
+    ncs = ncs if ncs.isdigit() and len(ncs) in (2, 4, 6) else ""
     q = q.strip()[:30]
     today = datetime.now(KST).date()
     p = {"returnType": "JSON", "outType": "1", "pageNum": 1, "pageSize": page_size,
@@ -124,6 +129,9 @@ def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1):
         p["srchTraArea2"] = a2
     if q:
         p["srchTraProcessNm"] = q
+    for n, size in enumerate((2, 4, 6), 1):  # 고용24 는 앞자리를 단계별로 받는다: srchNcs1=02, srchNcs2=0203, srchNcs3=020302
+        if len(ncs) >= size:
+            p[f"srchNcs{n}"] = ncs[:size]
     rows, total = [], "0"
     for page in range(1, pages + 1):
         p["pageNum"] = page
@@ -148,11 +156,11 @@ def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1):
         items.append({
             "title": g("title"), "institution": g("subTitle"), "address": g("address"),
             "url": link if link.startswith("https://www.work24.go.kr/") else "",
-            "start": _ymd(g("traStartDate")), "end": _ymd(g("traEndDate")), "areaCd": g("trngAreaCd"),
+            "start": _ymd(g("traStartDate")), "end": _ymd(g("traEndDate")), "areaCd": g("trngAreaCd"), "ncs": g("ncsCd"),
             "type": g("trainTarget"), "score": score if score > 0 else None,
             "capacity": int(g("yardMan")) if g("yardMan").isdigit() else None,
         })
-    return {"area1": a1, "area2": a2, "q": q, "total": int(total) if total.isdigit() else len(items), "items": items}
+    return {"area1": a1, "area2": a2, "q": q, "ncs": ncs, "total": int(total) if total.isdigit() else len(items), "items": items}
 
 
 def handle(query):
@@ -163,7 +171,7 @@ def handle(query):
         if kind == "programs":
             return 200, programs(arg("top")), CACHE_SECONDS
         if kind == "training":
-            return 200, training(arg("area1"), arg("area2"), arg("q")), CACHE_SECONDS
+            return 200, training(arg("area1"), arg("area2"), arg("q"), ncs=arg("ncs")), CACHE_SECONDS
         return 400, {"error": "kind 는 programs 또는 training 이어야 합니다"}, 0
     except Work24Error as e:
         return 503, {"error": str(e)}, 0

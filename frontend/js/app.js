@@ -98,8 +98,9 @@ function renderSaved() {
     : '<div class="saved-empty">아직 저장한 직무가 없습니다. 진출 지도나 직무 가이드에서 ☆를 눌러보세요.</div>';
   $('#savedCount').textContent = saved.length;
   $('#savedGuideCount').textContent = saved.length + '개 저장';
-  $('#savedList').innerHTML = list(saved);
-  $('#homeSavedList').innerHTML = list(saved.slice(0, 3));
+  const recLink = saved.length ? '<button type="button" class="text-button rec-go" data-go-recs>관심 직무 맞춤 정부 지원 과정 보기 →</button>' : '';
+  $('#savedList').innerHTML = list(saved) + recLink;
+  $('#homeSavedList').innerHTML = list(saved.slice(0, 3)) + recLink;
   $('#savedStorageNote').textContent = canPersist ? '이 브라우저에 저장되며 로그인은 필요하지 않습니다.' : '브라우저 저장소를 사용할 수 없어 현재 페이지에서만 유지됩니다.';
   document.querySelectorAll('[data-favorite]').forEach(b => {
     let x; try { x = JSON.parse(b.dataset.favorite) } catch { return }
@@ -115,6 +116,7 @@ function toggleSaved(item) {
   saved = active ? saved.filter(x => x.id !== item.id) : [item, ...saved];
   try { localStorage.setItem(FAV_KEY, JSON.stringify(saved)); canPersist = true } catch (e) { canPersist = false; }
   renderSaved();
+  if (liveStarted) renderRecs();   // 채용·취업지원 화면을 연 적이 있으면 맞춤 추천도 다시 계산
   $('#savedStatus').textContent = item.name + (active ? ' 즐겨찾기 해제' : ' 즐겨찾기 추가');
 }
 function openSaved(item) {
@@ -389,6 +391,7 @@ async function fetchWork24(kind, params) {
     if (base) body = { ...base, items: base.items.filter(x => codes.has(x.areaCd)), partial: true };
   }
   if (!body) throw Error('미리 받아 둔 자료에 없는 지역');
+  if (params.ncs) body = { ...body, items: body.items.filter(x => (x.ncs || '').startsWith(params.ncs)), partial: true };
   if (params.q) {   // 미리 받은 자료는 화면에서 바로 검색한다
     const q = params.q.toLowerCase();
     body = { ...body, items: body.items.filter(x => (x.title + ' ' + x.institution).toLowerCase().includes(q)), partial: true };
@@ -476,6 +479,80 @@ function setProgramsView(view) {
   if (st.body) drawLive('programs');
 }
 const loadPrograms = () => loadLive('programs', { top: $('#programsOffice').value });
+
+/* 관심 직무 맞춤 정부 지원 과정 (채용·취업지원 화면 맨 위). 즐겨찾기한 직무마다 국민내일배움카드 훈련과정을 골라 준다.
+   ① 직무 → 직무 분야 (data/job_groups.json): 추천에서 저장한 것은 그 분야, 직무 이름이 분야의 jobs 에 있으면 그 분야,
+      없으면 이름에 분야 낱말(keywords·trainKeywords·hints·분야 이름)이 가장 많이 들어 있는 분야
+   ② 분야의 NCS 직무 분류 코드(ncs)로 고용24 훈련과정을 불러온다: 수원시 + 경기, 두 달 안에 시작하는 과정
+   ③ 과정 점수 = 관련도 + 가산점
+      관련도: NCS 분야 일치 3점 (중분류 이하까지 맞으면 +1), 제목에 직무 이름·분야 낱말이 있으면 1개당 2점 (최대 3개)
+      가산점: 수원 2점 · 경기 1점, 30일 안에 시작 1점, 만족도 90점 이상 0.5점
+   ④ 직무마다 점수 높은 3개를 근거(왜 추천했는지)와 함께 보여준다 */
+const REC_MAX_FAV = 5, REC_PER_FAV = 3;
+const REC_STOP = new Set(['및', '기타', '종사자', '전문가', '사무원', '기술자', '시험원', '관리자', '서비스원', '조작원', '설치', '수리원']);
+const recCache = {};   // NCS 코드 → 과정 목록 Promise (한 번 불러오면 다시 쓰기)
+let recSeq = 0;
+function groupForFav(f) {
+  if (f.kind === 'recommend') return GROUPS.find(g => g.id === f.group);
+  const exact = GROUPS.find(g => g.jobs.includes(f.name));
+  if (exact) return exact;
+  let best = null, bestN = 0;
+  GROUPS.forEach(g => {
+    const n = [...g.keywords, ...(g.trainKeywords || []), ...g.hints, ...g.name.split('·')].filter(w => w.length > 1 && f.name.includes(w)).length;
+    if (n > bestN) { best = g; bestN = n }
+  });
+  return best;
+}
+const nameWords = name => name.split(/[\s·,()/]+/).filter(w => w.length > 1 && !REC_STOP.has(w));
+const recPool = ncs => recCache[ncs] = recCache[ncs] || Promise.all(
+  [{ area1: '41', area2: '41110' }, { area1: '41', area2: '' }].map(a => fetchWork24('training', { ...a, q: '', ncs }).then(b => b.items).catch(() => []))
+).then(parts => parts.flat());
+function scoreCourse(x, g, words) {
+  const why = [], code = x.ncs || '', title = x.title.toLowerCase();
+  const hit = (g.ncs || []).filter(([c]) => code.startsWith(c)).sort((a, b) => b[0].length - a[0].length)[0];
+  if (!hit) return null;
+  let rel = 3 + (hit[0].length >= 4 ? 1 : 0);
+  why.push(`NCS ${hit[1]} 분야`);
+  const found = [...new Set([...words, ...(g.trainKeywords || [])])].filter(w => title.includes(w.toLowerCase()));
+  const kws = found.filter(w => !found.some(o => o !== w && o.includes(w))).slice(0, 3);   // '개발자'가 있으면 '개발'은 따로 세지 않는다
+  rel += kws.length * 2; kws.forEach(w => why.push(`'${w}' 포함`));
+  let bonus = 0;
+  if ((x.areaCd || '').startsWith('4111')) { bonus += 2; why.push('수원') } else if ((x.areaCd || '').startsWith('41')) { bonus += 1; why.push('경기') }
+  if (x.start && (new Date(x.start) - Date.now()) / 864e5 <= 30) { bonus += 1; why.push('한 달 안에 시작') }
+  if (x.score >= 90) { bonus += .5; why.push(`만족도 ${x.score}점`) }
+  return { x, rel, total: rel + bonus, why };
+}
+async function renderRecs() {
+  const el = $('#recList'), seq = ++recSeq, favs = saved.slice(0, REC_MAX_FAV);
+  if (!favs.length) {
+    el.innerHTML = '<p class="rec-empty">아직 즐겨찾기한 직무가 없습니다. <a href="#paths">진출 지도</a>나 <a href="#guide">직무 가이드</a>에서 관심 직무 옆 ☆를 누르면, 그 직무와 관련된 국민내일배움카드 훈련과정을 골라 드립니다.</p>';
+    return;
+  }
+  el.innerHTML = '<p class="note">관심 직무에 맞는 과정을 고르는 중…</p>';
+  const plans = favs.map(f => ({ f, g: groupForFav(f) }));
+  const codes = [...new Set(plans.flatMap(p => p.g ? (p.g.ncs || []).map(c => c[0]) : []))];
+  const pools = Object.fromEntries(await Promise.all(codes.map(async c => [c, await recPool(c)])));
+  if (seq !== recSeq) return;                       // 그사이 즐겨찾기가 바뀌었으면 버린다
+  const today = todayKST();
+  el.innerHTML = plans.map(({ f, g }) => {
+    const head = `<h3><span class="rec-star" aria-hidden="true">★</span>${esc(f.name)}${g ? `<small>${esc(g.name)} 분야 · NCS ${(g.ncs || []).map(c => esc(c[1])).join(', ')}</small>` : ''}</h3>`;
+    if (!g) return `<section class="rec-fav">${head}<p class="note">이 직무와 연결된 직무 분야를 찾지 못했습니다. 고용24 훈련 통합검색에서 직접 찾아보세요.</p></section>`;
+    const words = nameWords(f.name), seen = new Set();
+    const top = (g.ncs || []).flatMap(([c]) => pools[c] || [])
+      .filter(x => x.start > today).sort((a, b) => a.start.localeCompare(b.start))
+      .filter(x => !seen.has(x.title + x.institution) && seen.add(x.title + x.institution))   // 같은 과정의 다른 회차는 가장 빠른 것만
+      .map(x => scoreCourse(x, g, words)).filter(Boolean)
+      .sort((a, b) => b.total - a.total || a.x.start.localeCompare(b.x.start)).slice(0, REC_PER_FAV);
+    const cards = top.map(({ x, rel, why }) => {
+      const level = rel >= 8 ? 3 : rel >= 5 ? 2 : 1;   // 관련도 3~10점 → ● 1~3개
+      return `<article class="rec-card"><div class="rec-top"><span class="rec-level" title="관련도 ${rel}점">관련도 <b>${'●'.repeat(level)}${'○'.repeat(3 - level)}</b></span><span>${md(x.start)} 시작</span></div>`
+        + `<h4>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</h4>`
+        + `<p>${esc(x.institution)}${x.address ? ' · ' + esc(x.address) : ''}</p>`
+        + `<div class="rec-why">${why.map(w => `<span>${esc(w)}</span>`).join('')}</div></article>`;
+    }).join('');
+    return `<section class="rec-fav">${head}${cards ? `<div class="rec-grid">${cards}</div>` : '<p class="note">두 달 안에 수원·경기에서 시작하는 관련 과정이 없습니다. 고용24 훈련 통합검색에서 다른 지역을 찾아보세요.</p>'}</section>`;
+  }).join('') + (saved.length > REC_MAX_FAV ? `<p class="note">즐겨찾기가 많아 최근 저장한 ${REC_MAX_FAV}개 직무만 보여줍니다.</p>` : '');
+}
 const loadTraining = () => loadLive('training', { area1: $('#trainingArea1').value, area2: $('#trainingArea2').value, q: $('#trainingQuery').value.trim() });
 function searchSaramin() {
   const q = $('#recruitQuery').value.trim();
@@ -502,7 +579,7 @@ let pendingScroll = null;   // 다른 화면으로 옮긴 뒤 스크롤할 대�
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   VIEWS.forEach(x => $('#v-' + x).hidden = x !== v);
-  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); }
+  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); renderRecs(); }
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
 }
 function scrollToTarget(target) { requestAnimationFrame(() => requestAnimationFrame(() => { const el = $(target); if (el) el.scrollIntoView({ block: 'start' }) })) }
@@ -522,6 +599,7 @@ function bindEvents() {
     if (b) { toggleSaved(JSON.parse(b.dataset.favorite)); return }
     const o = e.target.closest('[data-open-favorite]');
     if (o) openSaved(saved.find(x => x.id === o.dataset.openFavorite));
+    if (e.target.closest('[data-go-recs]')) navigateTo('links', '#recPanel');
   });
   $('#savedNav').onclick = $('#homeSavedGo').onclick = () => navigateTo('guide', '#savedPanel');
   $('#caseQuery').oninput = renderCases;
