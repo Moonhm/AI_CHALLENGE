@@ -11,7 +11,7 @@
 AI_CHALLENGE/
 ├── frontend/            프론트엔드: 실제로 배포되는 웹사이트
 │   ├── index.html       화면 구조와 문구
-│   ├── css/style.css    디자인 (색은 맨 위 :root, 글꼴·로고 배치는 5번, 숫자 강조색은 6번 구역)
+│   ├── css/style.css    디자인 (1~6번 구역: 색·글꼴·공통 부품·그래프·홈, 7번부터 화면별 부품)
 │   ├── img/             logo.png 머리글 로고(159×48, 3배 크기 파일) · icon-*.png 탭 아이콘 · og.png 링크 미리보기(1200×630)
 │   ├── js/app.js        화면 동작 (그래프, 검색, 즐겨찾기, 화면 이동)
 │   └── data/            ⚠ 자동 생성 파일 — 직접 고치지 말 것
@@ -40,16 +40,19 @@ AI_CHALLENGE/
 | 바꾸고 싶은 것 | 고칠 파일 |
 |---|---|
 | 화면 문구, 섹션 추가·삭제 | `frontend/index.html` |
-| 색, 글꼴, 간격 | `frontend/css/style.css` (색은 맨 위 `:root`, 글꼴은 5번 구역의 `--font`, 숫자 강조 노란색은 6번 구역의 `--hl`) |
+| 색, 글꼴, 간격, 버튼 | `frontend/css/style.css` 1번 구역 `:root` (브랜드 남색 `--accent` #003670, 포인트 노랑 `--hl` #E9B800, 글꼴 `--font` Pretendard). 노랑은 흰 바탕에서 글자로 읽기 어려워(대비 1.9:1) 밑줄·점·별에만 쓴다 |
+| 아이콘 | `frontend/js/app.js` 의 `ICONS` (Lucide 모양 SVG). HTML 에서는 `<span data-icon="이름">` 으로 넣는다 |
 | 로고 | `frontend/img/logo.png` (같은 이름으로 바꿔 넣기, 크기가 다르면 `style.css` 의 `.wordmark img`) |
 | 그래프·검색·즐겨찾기 동작, 외부 링크 | `frontend/js/app.js` |
 | 가상 졸업생 사례 | `data/수원대_학과별_가상졸업생_840명.xlsx` |
 | 학과별 취업률, 진출 분야, 자격증, 급여 등 통계 | `data/school_stats.json` |
 | 직무 가이드 분야, 관심사로 직무 찾기 낱말 | `data/job_groups.json` (관심사 추천은 `keywords`, 채용공고 맞추기는 `jobKeywords`, 훈련과정은 `trainKeywords`) |
 | 직무 가이드 준비 로드맵 | 가상 졸업생 직무 → 분야 연결은 `data/job_groups.json` 의 `caseJobs`, 집계·문구는 `frontend/js/app.js` 의 `renderRoadmap` (엑셀에 새 직무를 넣으면 `caseJobs` 에도 넣는다. 빠지면 빌드가 경고) |
-| 마감 알림판 (☆ 저장한 공고·프로그램, 구글 캘린더·.ics 파일) | `frontend/js/app.js` 의 `renderPostBoard`·`downloadIcs`, 디자인은 `style.css` 14번 구역. 저장은 브라우저 localStorage `sunbae-eodiga.saved-posts.v1` (관심 직무 즐겨찾기와 따로) |
+| 마감 알림판 (별 버튼으로 저장한 공고·프로그램, 구글 캘린더·.ics 파일) | `frontend/js/app.js` 의 `renderPostBoard`·`downloadIcs`, 디자인은 `style.css` 14번 구역. 저장은 브라우저 localStorage `sunbae-eodiga.saved-posts.v1` (관심 직무 즐겨찾기와 따로) |
 | 내 스펙 진단 (학점·토익·자격증을 분야별 가상 선배와 비교) | `frontend/js/app.js` 의 `renderSpecCheck` (비교 대상은 준비 로드맵과 같은 `caseJobs` 사례), 디자인은 `style.css` 15번 구역 |
-| 홈 '처음이세요?' 안내 | `frontend/index.html` 의 `#onboard`, 닫으면 localStorage `sunbae-eodiga.onboard-closed` 로 기억 |
+| 홈 첫 화면·목적별 카드·데이터 신뢰 영역 | 문구·카드 연결은 `frontend/index.html` 의 `#v-home`, 데이터 숫자는 `frontend/js/app.js` 의 `renderHome` (모두 `stats.json` 에서 계산), 디자인은 `style.css` 6번 구역 |
+| 그래프 설명·핵심 인사이트·상세 수치 | 인사이트 문장은 `renderDept`·`renderPaths`·`renderJobs` 에서 실제 숫자로 계산, 막대 상세 수치는 `bars()` 의 `tip`, 디자인은 `style.css` 5번 구역 |
+| 화면 사이 흐름 (다음 단계 버튼, 분야 이어가기) | 버튼은 `index.html` 의 `.next-step`·`data-go-view`·`data-go-links-group`, 분야 이어가기는 `app.js` 의 `goLinksWithGroup`·`linksContext` |
 | 자료 검사 규칙, 미리보기 서버 | `backend/` |
 | 고용24 목록 (불러오는 조건, 지역, 빼는 과정) | `api/work24.py` (화면 모양은 `frontend/js/app.js` 의 `LIVE_ROW`) |
 | 관심 직무 맞춤 정부 지원 과정 (추천 규칙) | 분야별 NCS 코드·제목 낱말은 `data/job_groups.json` 의 `ncs`·`trainKeywords`, 점수 계산은 `frontend/js/app.js` 의 `renderRecs` |
@@ -185,6 +188,23 @@ python3 backend/build_work24.py   # .env 의 키로 고용24 를 불러 frontend
 - **홈 '지금 지원·신청할 수 있어요'**: 마감이 가까운 수원대 채용공고·교내 프로그램 4개씩 (`frontend/js/app.js` 의 `renderHomeNow`, 디자인은 `style.css` 12번 구역).
 - 포털의 '채용정보 > 취업성공수기'와 '진로설계 > 선배 멘토링'은 학생 로그인이 필요한 화면이라 내용을 가져오지 않고 링크만 둡니다
   (취업성공수기: 채용정보 칸 아래 버튼 · 학과 현황 안내 문구 / 선배 멘토링: 취업 사이트 바로가기 · 준비 로드맵 4학년 · 학과 현황 안내 문구).
+
+## 화면 구성과 사용자 흐름 (2026-12 UI/UX 개선)
+
+```
+홈 ─ 목적별 카드 4개 ─┬─ 우리 학과 취업률이 궁금해요 → 학과 현황
+                      ├─ 어떤 직무가 나에게 맞을까요? → 직무 가이드 ① 분야 고르기 (관심사로 찾기)
+                      ├─ 취업 준비를 어떻게 시작할까요? → 직무 가이드 ③ 준비 로드맵·④ 스펙 진단
+                      └─ 지원할 기업을 찾고 있어요 → 채용·취업지원
+학과 현황 ─[나에게 맞는 직무 찾아보기]→ 직무 가이드 (학과 유지)
+직무 가이드 ─[관련 채용공고·교육과정 보기]→ 채용·취업지원 (고른 분야로 공고·훈련과정 거름)
+채용·취업지원 ─ 별 버튼 저장 ─[마감 알림판 보기]→ 홈 마감 알림판 → 구글 캘린더·.ics
+```
+
+- 홈 '이 서비스가 쓰는 데이터'는 실제 자료(공시 통계·취업현황자료)에서 계산한 숫자만 보여주고, 가상 졸업생 사례는 '가상 데이터' 표시로 따로 안내한다.
+- 그래프마다 설명·핵심 인사이트(실제 숫자로 계산)·출처와 기준연도를 붙였고, 막대에 마우스를 올리거나 키보드로 가면(휴대폰은 누르면) 상세 수치가 나온다.
+- 막대그래프 줄들은 CSS subgrid 로 같은 칸 너비를 써서, 막대 시작·끝과 학교 평균선이 줄마다 같은 위치다.
+- 저장·해제 때 화면 아래 알림이 뜨고, 자료를 못 불러오면 '다시 시도' 버튼이 나온다.
 
 ## 지켜야 할 것
 
