@@ -207,7 +207,7 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .virtual-note .chip{flex:none}
 .sources{margin-top:12px;border-top:1px solid var(--line);padding-top:26px;display:grid;gap:14px}
 .sources .panel{background:transparent}
-.sources h2{font-size:17px}
+.sources h2,#trustTitle{font-size:17px}   /* '이 서비스가 쓰는 데이터' 제목도 '자료 출처 및 이용 안내'와 같은 크기 */
 .sources ul{margin:0;padding-left:18px;display:grid;gap:8px;font-size:14px}
 
 /* 다음 단계 안내 (페이지 아래 '다음에 할 일' 버튼, app.js 의 data-go-view) */
