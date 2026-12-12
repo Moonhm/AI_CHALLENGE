@@ -316,6 +316,8 @@ h2{font-size:17px;letter-spacing:-.025em;text-wrap:initial}
 :root{--font:"BM DoHyeon","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",Arial,sans-serif}
 /* 도현체는 굵기가 하나뿐이다. 브라우저가 가짜 굵은 글씨를 만들지 않게 해서 피그마 시안과 같게 한다 */
 body{font-synthesis:none}
+/* 로고 파일(img/logo.png)은 선명하게 보이도록 3배 크기(477×144, 투명 배경)로 만들어 159×48로 표시한다.
+   원본: 선배어디가_로고.png(아이콘) + 선배어디가_문구.png(글자)를 예전 로고와 같은 배치로 합침 */
 /* 로고(159×48)는 예전 글자 로고(높이 32.4px) 자리에 들어간다. 위아래 음수 여백으로 머리글 높이와 메뉴 위치를 그대로 둔다.
    왼쪽: 로고 속 "선배어디가" 글자를 본문 왼쪽 선에 맞추고 아이콘은 바깥 여백에 둔다(최대 47px, 화면 가장자리와 9px 이상 띄움) */
 .wordmark{display:block;line-height:0;flex:none;margin:-9px 9px -6.6px calc(-1 * min(47px, max(17px, (100vw - 1200px) / 2 + 17px)))}
