@@ -152,11 +152,6 @@ main{padding-top:32px}
 .advisor textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:12px;margin:12px 0;resize:vertical;color:var(--fg);background:var(--surface)}
 .rec{border-top:1px solid var(--line);padding:14px 0}
 .rec h3{margin:0 0 4px;font-size:16px}
-.resource-list article{padding:14px 0;border-bottom:1px solid var(--line)}
-.resource-list article:last-child{border:0}
-.resource-list h3{margin:0;font-size:15px}
-.resource-list p{margin:4px 0;color:var(--muted);font-size:14px}
-.resource-list{margin-bottom:16px}
 .kpi .v{overflow-wrap:anywhere}
 .bar .n{white-space:normal}
 .bar .v{min-width:90px}

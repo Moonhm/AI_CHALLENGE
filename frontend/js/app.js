@@ -9,11 +9,6 @@
 // career: 수원대 진로취업 포털 채용공고 목록 (api/career.py, 키 없음)
 const API_ENDPOINTS = { work24: 'api/work24', career: 'api/career' };
 const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json', work24Areas: 'data/work24_areas.json', career: 'data/career.json' };
-const PROGRAMS = [
-  ['국민취업지원제도', '취업 상담 및 취업지원 서비스 안내'],
-  ['국민내일배움카드', '직업훈련 및 역량 개발 지원 안내'],
-  ['미래내일 일경험', '청년 일경험 프로그램 안내'],
-];
 // 학과 취업 형태 막대의 표시 순서와 색 (이름은 stats.json deptColumns 와 같아야 함)
 const TYPES = [['4대보험 취업', '--s1'], ['프리랜서', '--s2'], ['1인 창업', '--s3'], ['개인 창작', '--s4'], ['해외 취업', '--s5']];
 const FAV_KEY = 'sunbae-eodiga.saved-jobs.v1';
@@ -299,10 +294,6 @@ function recommend() {
   if (!ranked.length) { el.innerHTML = '<p class="note">관련 키워드를 찾지 못했습니다. 좋아하는 활동이나 과목, 해 보고 싶은 일을 적어 주세요. 예: 게임, 그림, 여행, 요리, 숫자, 운동, 외국어, 남을 돕는 일.</p>'; return }
   el.innerHTML = ranked.map(({ g, hit }) => `<div class="rec"><h3>${esc(g.name)}</h3><div>${g.hints.map(n => `<div class="recommend-job">${star(recFav(n, g.id))}<span>${esc(n)}</span></div>`).join('')}</div><p class="note">입력에서 발견한 관심사: ${esc(hit.join(', '))} · 직무 적합성을 검증한 결과는 아닙니다.</p><button class="btn" data-rec="${g.id}">관련 준비 로드맵 보기</button></div>`).join('');
   el.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => { state.group = b.dataset.rec; store.set('group', state.group); renderGuide(); $('#groupChips').scrollIntoView({ block: 'center' }) });
-}
-
-function renderLinks() {
-  $('#policyList').innerHTML = PROGRAMS.map(([n, d]) => `<article><h3>${n}</h3><p>${d} · 모집 여부와 자격은 고용24에서 확인</p></article>`).join('');
 }
 
 // 고용24 목록 (고용센터 프로그램 programs, 내일배움카드 훈련과정 training). 채용·취업지원 화면을 처음 열 때 불러온다.
@@ -759,7 +750,6 @@ async function init() {
   }
   state = { dept: store.get('dept') || DEFAULT_DEPT, group: store.get('group') || DEFAULT_GROUP, jobKey: 'jobS', jobAll: false, indAll: false };
   if (!deptOf(state.dept)) state.dept = deptOf(DEFAULT_DEPT) ? DEFAULT_DEPT : D.depts[0].dept;
-  renderLinks();
   fillDeptSelect($('#deptSel')); fillDeptSelect($('#guideDept'));
   bindEvents();
   renderDept(); renderPaths(); renderGuide(); renderSpec(); fillDeptSelect($('#homeDept')); renderHome(); fillStats(); renderSaved();
