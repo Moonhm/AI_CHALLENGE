@@ -8,7 +8,7 @@
 // work24: 고용24 중계 서버 함수 (저장소 맨 위 api/work24.py). 키는 Vercel 환경변수·.env 에 있다.
 // career: 수원대 진로취업 포털 채용공고 목록 (api/career.py, 키 없음)
 const API_ENDPOINTS = { work24: 'api/work24', career: 'api/career' };
-const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json', work24Areas: 'data/work24_areas.json', career: 'data/career.json' };
+const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json', work24Areas: 'data/work24_areas.json', career: 'data/career.json', campus: 'data/career_programs.json' };
 // 학과 취업 형태 막대의 표시 순서와 색 (이름은 stats.json deptColumns 와 같아야 함)
 const TYPES = [['4대보험 취업', '--s1'], ['프리랜서', '--s2'], ['1인 창업', '--s3'], ['개인 창작', '--s4'], ['해외 취업', '--s5']];
 const FAV_KEY = 'sunbae-eodiga.saved-jobs.v1';
@@ -631,7 +631,7 @@ const setCareerMode = (mode, updated) => sourceChip('[data-career-chip]', '진�
 async function loadJobs() {
   $('#jobsList').innerHTML = '<p class="note">수원대 진로취업 포털에서 불러오는 중… (학교 서버가 느려 10초쯤 걸릴 수 있습니다)</p>';
   let got;
-  try { got = await fetchCareer() } catch (e) {
+  try { got = await careerOnce() } catch (e) {
     $('#jobsList').innerHTML = `<p class="note">채용공고를 불러오지 못했습니다. <a href="${CAREER_HOME}" target="_blank" rel="noopener">수원대 진로취업 포털</a>에서 직접 확인해 주세요. (${esc(e.message)})</p>`;
     return;
   }
@@ -704,6 +704,69 @@ function drawJobs() {
   $('#jobsCount').innerHTML = shown.length ? `${fav ? '관심 직무 관련 공고' : '마감 전 공고'} <strong>${shown.length}개</strong> · ${fav ? '관련도 순' : $('#jobsSort').value === 'new' ? '최근 등록 순' : '마감이 가까운 순'}`
     + (fresh ? ` · 새로 올라온 ${fresh}개는 회사·마감일만 표시` : '') : '';
 }
+/* 수원대 교내 취업 프로그램: 진로취업 포털 '진로취업 비교과프로그램' 중 신청 중인 것 (신청 마감이 가까운 순).
+   ① 실시간 api/career.py?kind=programs ② 안 되면 data/career_programs.json (backend/build_career.py 가 함께 만든다) */
+const CAMPUS_SHOW = 6;
+const campus = { all: false, items: null };
+let careerP = null, campusP = null;   // 홈과 채용·취업지원 화면이 같은 결과를 나눠 쓴다
+const careerOnce = () => careerP = careerP || fetchCareer().catch(e => { careerP = null; throw e });
+async function fetchCampus() {
+  let live = null;
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+    const r = await fetch(API_ENDPOINTS.career + '?kind=programs', { signal: ctl.signal });
+    const body = await r.json().catch(() => null);
+    clearTimeout(timer);
+    if (r.ok && body && Array.isArray(body.items)) live = body;
+  } catch (e) { /* 아래에서 미리 받은 자료로 */ }
+  const body = live || await fetch(DATA_FILES.campus).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json() });
+  const today = todayKST();
+  return { items: body.items.filter(x => !x.applyTo || x.applyTo >= today), mode: live ? 'live' : 'snapshot', updated: body.updated };
+}
+const campusOnce = () => campusP = campusP || fetchCampus().catch(e => { campusP = null; throw e });
+const ddayLabel = d => { const n = ddays(d); return `<b class="dday${n <= 3 ? ' soon' : ''}">${n === 0 ? 'D-DAY' : 'D-' + n}</b>` };
+function campusRow(x) {
+  const today = todayKST();
+  const period = x.from && x.to >= x.from && x.to >= today ? `참여 ${md(x.from)} ~ ${md(x.to)}` : '참여 일정은 안내에서 확인';   // 포털 자료에 참여 기간이 비었거나 지난 날짜로 적힌 경우가 있다
+  return `<article class="live-item job-item"><div class="live-when">${x.applyTo ? `${ddayLabel(x.applyTo)}<span>${md(x.applyTo)}</span><span>신청 마감</span>` : '<b class="dday">상시</b>'}</div><div>`
+    + `<h3><a href="${esc(careerUrl(x.url))}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.skill ? ` <span class="chip info">${esc(x.skill)}</span>` : ''}</h3>`
+    + `<p class="job-co">${esc(x.dept)}</p><p>대상: ${esc(x.target)}</p><p>${period}</p></div></article>`;
+}
+async function loadCampus() {
+  $('#campusList').innerHTML = '<p class="note">수원대 진로취업 포털에서 불러오는 중…</p>';
+  let got;
+  try { got = await campusOnce() } catch (e) {
+    $('#campusList').innerHTML = `<p class="note">프로그램을 불러오지 못했습니다. <a href="${CAREER_HOME}" target="_blank" rel="noopener">수원대 진로취업 포털</a>에서 직접 확인해 주세요.</p>`;
+    return;
+  }
+  campus.items = got.items;
+  sourceChip('[data-campus-chip]', '진로취업 포털', got.mode, got.updated);
+  drawCampus();
+}
+function drawCampus() {
+  const items = campus.items, more = $('#campusMore');
+  $('#campusList').innerHTML = (campus.all ? items : items.slice(0, CAMPUS_SHOW)).map(campusRow).join('')
+    || '<p class="note">지금 신청할 수 있는 프로그램이 없습니다. 진로취업 포털의 비교과 프로그램 일정을 확인해 주세요.</p>';
+  $('#campusCount').innerHTML = items.length ? `신청 중인 프로그램 <strong>${items.length}개</strong> · 신청 마감이 가까운 순` : '';
+  more.hidden = items.length <= CAMPUS_SHOW;
+  more.textContent = campus.all ? '접기' : `전체 ${items.length}개 보기`;
+}
+// 홈 '지금 지원·신청할 수 있어요': 마감이 가까운 채용공고·교내 프로그램 4개씩
+function renderHomeNow() {
+  const row = (url, dday, title, sub) => `<a class="now-item" href="${esc(careerUrl(url))}" target="_blank" rel="noopener"><span class="now-dday">${dday}</span><span class="now-body"><strong>${title}</strong><small>${sub}</small></span></a>`;
+  const fail = '<p class="note">불러오지 못했습니다. 채용·취업지원 화면에서 다시 확인해 주세요.</p>';
+  $('#homeJobs').innerHTML = $('#homePrograms').innerHTML = '<p class="note">불러오는 중…</p>';
+  careerOnce().then(({ items }) => {
+    const top = items.filter(x => x.deadline).sort((a, b) => a.deadline.localeCompare(b.deadline) || b.recommend - a.recommend).slice(0, 4);
+    $('#homeJobs').innerHTML = top.map(x => row(x.url, ddayLabel(x.deadline),
+      esc((x.jobs || []).length ? x.jobs[0] : x.title) + (x.recommend ? ' <span class="chip job-rec">추천채용</span>' : ''),
+      `${esc(x.company)} · ${md(x.deadline)} 마감`)).join('') || '<p class="note">마감 전 공고가 없습니다.</p>';
+  }).catch(() => $('#homeJobs').innerHTML = fail);
+  campusOnce().then(({ items }) => {
+    $('#homePrograms').innerHTML = items.slice(0, 4).map(x => row(x.url, x.applyTo ? ddayLabel(x.applyTo) : '<b class="dday">상시</b>',
+      esc(x.title), `${esc(x.dept)}${x.applyTo ? ` · ${md(x.applyTo)} 신청 마감` : ''}`)).join('') || '<p class="note">지금 신청할 수 있는 프로그램이 없습니다.</p>';
+  }).catch(() => $('#homePrograms').innerHTML = fail);
+}
 function searchSaramin() {   // 수원대 공고 밖에서 더 찾고 싶을 때. 검색 칸의 낱말로 사람인 검색
   const q = $('#jobsQuery').value.trim();
   window.open(q ? 'https://www.saramin.co.kr/zf_user/search?searchword=' + encodeURIComponent(q) : 'https://www.saramin.co.kr/', '_blank', 'noopener');
@@ -715,7 +778,7 @@ let pendingScroll = null;   // 다른 화면으로 옮긴 뒤 스크롤할 대�
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   VIEWS.forEach(x => $('#v-' + x).hidden = x !== v);
-  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); renderRecs(); loadJobs(); }
+  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); renderRecs(); loadJobs(); loadCampus(); }
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
 }
 function scrollToTarget(target) { requestAnimationFrame(() => requestAnimationFrame(() => { const el = $(target); if (el) el.scrollIntoView({ block: 'start' }) })) }
@@ -736,6 +799,8 @@ function bindEvents() {
     const o = e.target.closest('[data-open-favorite]');
     if (o) openSaved(saved.find(x => x.id === o.dataset.openFavorite));
     if (e.target.closest('[data-go-recs]')) navigateTo('links', '#recPanel');
+    const go = e.target.closest('[data-go-view]');
+    if (go) navigateTo(go.dataset.goView, go.dataset.goTarget);
   });
   $('#savedNav').onclick = $('#homeSavedGo').onclick = () => navigateTo('guide', '#savedPanel');
   $('#caseQuery').oninput = renderCases;
@@ -748,6 +813,7 @@ function bindEvents() {
   $('#jobsQuery').oninput = () => { jobBoard.all = false; drawJobs() };
   $('#jobsFilter').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { jobBoard.tab = b.dataset.tab; jobBoard.all = false; drawJobs() } };
   $('#jobsMore').onclick = () => { jobBoard.all = !jobBoard.all; drawJobs() };
+  $('#campusMore').onclick = () => { campus.all = !campus.all; drawCampus() };
   $('#saraminGo').onclick = searchSaramin;
   $('#programsOffice').onchange = () => { $('#programsCenter').value = ''; loadPrograms() };
   $('#programsCenter').onchange = () => { live.programs.all = false; drawLive('programs') };
@@ -786,7 +852,7 @@ async function init() {
   if (!deptOf(state.dept)) state.dept = deptOf(DEFAULT_DEPT) ? DEFAULT_DEPT : D.depts[0].dept;
   fillDeptSelect($('#deptSel')); fillDeptSelect($('#guideDept'));
   bindEvents();
-  renderDept(); renderPaths(); renderGuide(); renderSpec(); fillDeptSelect($('#homeDept')); renderHome(); fillStats(); renderSaved();
+  renderDept(); renderPaths(); renderGuide(); renderSpec(); fillDeptSelect($('#homeDept')); renderHome(); fillStats(); renderSaved(); renderHomeNow();
   $('#appStatus').hidden = true;
   route();
 }

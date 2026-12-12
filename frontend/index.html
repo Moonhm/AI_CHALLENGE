@@ -71,7 +71,15 @@
       <a href="#paths" class="panel linkcard"><h2>진출 지도</h2><p>직무, 산업, 기업 유형별 취업 현황</p><span class="go">자세히 보기 →</span></a>
       <a href="#dept" class="panel linkcard"><h2>학과 현황</h2><p>학과별 취업률과 취업 준비 사례</p><span class="go">자세히 보기 →</span></a>
       <a href="#guide" class="panel linkcard"><h2>직무 가이드</h2><p>관심사에 맞는 직무와 준비 방법</p><span class="go">자세히 보기 →</span></a>
-      <a href="#links" class="panel linkcard"><h2>채용·취업지원</h2><p>수원대 채용공고와 고용센터·훈련 프로그램</p><span class="go">자세히 보기 →</span></a>
+      <a href="#links" class="panel linkcard"><h2>채용·취업지원</h2><p>수원대 채용공고, 교내·고용센터 취업 프로그램</p><span class="go">자세히 보기 →</span></a>
+    </div>
+  </div>
+  <!-- 지금 지원·신청할 수 있어요: 수원대 채용정보·교내 프로그램 중 마감이 가까운 것 4개씩 (app.js renderHomeNow) -->
+  <div class="home-section">
+    <h2 class="section-title">지금 지원·신청할 수 있어요</h2>
+    <div class="row">
+      <div class="panel now-panel"><div class="headrow"><h3>곧 마감되는 수원대 채용공고</h3><button type="button" class="text-button" data-go-view="links" data-go-target="#jobsPanel">전체 보기 →</button></div><div id="homeJobs" class="now-list"></div></div>
+      <div class="panel now-panel"><div class="headrow"><h3>신청 중인 교내 취업 프로그램</h3><button type="button" class="text-button" data-go-view="links" data-go-target="#campusPanel">전체 보기 →</button></div><div id="homePrograms" class="now-list"></div></div>
     </div>
   </div>
   <div class="panel saved-home">
@@ -91,7 +99,7 @@
           <tr><td>진출 지도</td><td>기업정보, 직무정보, 취업현황요약</td><td>학교 전체</td><td>조사연도 2022~2024, 분석 대상자 <span data-stat="pathTotal">2,805</span>명</td></tr>
           <tr><td>직무 가이드</td><td>직무정보, 자격정보, 취업현황요약 시트 · 가상 졸업생 사례</td><td>학교 전체</td><td>직무 분야 묶음과 자격증 연결은 팀이 정한 규칙. 준비 로드맵은 가상 사례(시연용)를 분야별로 모은 숫자</td></tr>
           <tr><td>채용·취업지원</td><td>고용24 Open API (고용센터 취업특강·프로그램, 국민내일배움카드 훈련과정)</td><td>전국·지역별</td><td>실시간, 연결이 안 되면 미리 받아 둔 자료 (제목 옆에 받은 날 표시)</td></tr>
-          <tr><td>채용·취업지원</td><td>수원대 진로취업 포털 학교제공채용정보 (로그인 없이 보이는 화면)</td><td>학교</td><td>마감 전 공고 목록은 실시간, 직무·업종 등 상세는 미리 받아 둔 자료</td></tr>
+          <tr><td>채용·취업지원</td><td>수원대 진로취업 포털 학교제공채용정보·진로취업 비교과프로그램 (로그인 없이 보이는 화면)</td><td>학교</td><td>마감 전 공고·신청 중인 프로그램 목록은 실시간, 공고의 직무·업종 등 상세는 미리 받아 둔 자료</td></tr>
         </tbody>
       </table>
     </div>
@@ -310,6 +318,15 @@
       </ol>
     </details>
     <p class="jobs-links"><a class="btn" href="https://career.suwon.ac.kr/" target="_blank" rel="noopener">수원대 진로취업 포털</a><a class="btn" href="https://career.suwon.ac.kr/Recruit/BoardList.aspx?bid=1002" target="_blank" rel="noopener" title="학생 로그인이 필요합니다">취업성공수기 (학생 로그인)</a><button type="button" class="btn" id="saraminGo">사람인에서 검색</button></p>
+  </div>
+  <!-- 교내 취업 프로그램: 진로취업 포털 '진로취업 비교과프로그램' 중 지금 신청할 수 있는 것.
+       서버 함수 api/career.py?kind=programs 가 실시간으로 읽고, 안 되면 data/career_programs.json (app.js loadCampus) -->
+  <div class="panel" id="campusPanel">
+    <div class="headrow"><h2>수원대 교내 취업 프로그램</h2><span class="chip w24" data-campus-chip>수원대 진로취업 포털</span></div>
+    <p class="note">대학일자리플러스센터·취업지원처가 여는 진로취업 비교과 프로그램 중 지금 신청할 수 있는 것입니다. 프로그램 이름을 누르면 안내가 열리고, 신청은 진로취업 포털에 학생 로그인 후 할 수 있습니다.</p>
+    <p class="live-count" id="campusCount" aria-live="polite"></p>
+    <div id="campusList" class="live-list"></div>
+    <button class="more" id="campusMore" type="button" hidden></button>
   </div>
   <!-- 취업 사이트 바로가기: 누르면 새 창으로 바로 열린다 -->
   <div class="panel">

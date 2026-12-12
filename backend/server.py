@@ -79,17 +79,20 @@ def api_work24(req):
     return status, body
 
 
-_career = {"at": 0, "body": None}
+_career = {}   # kind → (받은 시각, 응답)
 
 
-def api_career(_req):
-    """배포 사이트에서는 Vercel 이 3시간 캐시한다. 미리보기 서버도 같은 시간 동안 받은 결과를 다시 쓴다."""
-    if _career["body"] is None or time.time() - _career["at"] > career.CACHE_SECONDS:
-        status, body, _cache = career.handle()
+def api_career(req):
+    """배포 사이트에서는 Vercel 이 3시간 캐시한다. 미리보기 서버도 같은 시간 동안 받은 결과를 다시 쓴다 (?kind=programs 따로)."""
+    query = parse_qs(urlparse(req.path).query)
+    kind = (query.get("kind") or [""])[0]
+    at, body = _career.get(kind, (0, None))
+    if body is None or time.time() - at > career.CACHE_SECONDS:
+        status, body, _cache = career.handle(query)
         if status != 200:
             return status, body
-        _career.update(at=time.time(), body=body)
-    return 200, _career["body"]
+        _career[kind] = (time.time(), body)
+    return 200, body
 
 
 API_ROUTES = {

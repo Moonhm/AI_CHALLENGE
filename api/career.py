@@ -1,6 +1,7 @@
 """수원대 진로취업 포털(career.suwon.ac.kr) '채용정보 > 학교제공채용정보' 중계 서버 함수.
 
-  /api/career     마감 전 채용공고 목록 (최근 등록 순)
+  /api/career                 마감 전 채용공고 목록 (최근 등록 순)
+  /api/career?kind=programs   지금 신청할 수 있는 교내 진로취업 비교과 프로그램 ('프로그램 > 진로취업 비교과프로그램')
 
 학교 포털에는 Open API 가 없어서, 로그인 없이 열리는 공개 화면을 읽어 필요한 칸만 뽑는다.
 - 목록: /Recruit/RecruitSchoolList.aspx?rp=쪽번호  (20개씩, 등록일 최신순, 2017년부터의 마감된 공고도 섞여 있다)
@@ -15,6 +16,8 @@
 - 학교 서버가 느려 목록 한 쪽에 3~4초 걸린다. 쪽들을 동시에 받고, 응답은 Vercel 이 3시간 캐시한다
   (캐시가 지나도 새로 받는 동안은 직전 응답을 보여준다).
 - 이 함수가 실패하면 화면은 career.json 만으로 보여준다.
+- 비교과 프로그램: /Career/CareerTask/ProgramList.aspx?_category=procurr 목록 첫 쪽에 '진행중'(신청 가능)이 먼저 나온다.
+  필요한 칸(제목·부서·대상자·역량·신청/참여 기간)이 목록에 다 있어 상세는 열지 않는다. 미리 받은 자료는 career_programs.json.
 - 학교 화면 구조가 바뀌면 parse_list / parse_detail 을 고친다. python3 backend/build_career.py 로 바로 시험해 볼 수 있다.
 """
 import html as htmllib
@@ -24,11 +27,14 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
+from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
 SITE = "https://career.suwon.ac.kr"
 LIST_URL = SITE + "/Recruit/RecruitSchoolList.aspx"
 VIEW_URL = SITE + "/Recruit/RecruitView.aspx?rcdx="
+PROGRAM_LIST_URL = SITE + "/Career/CareerTask/ProgramList.aspx?_category=procurr"
+PROGRAM_VIEW_URL = SITE + "/community/Program/programView.aspx?pgdx="
 KST = timezone(timedelta(hours=9))
 FIRST_PAGES = 8        # 먼저 동시에 받는 쪽 수 (평소 두 달 남짓)
 MAX_PAGES = 16         # 공고가 몰리는 철에는 더 받되 여기까지
@@ -228,10 +234,46 @@ def add_details(items, known=None, delay=0.7):
     return out, opened, failed
 
 
-def handle(_query=None):
-    """(HTTP 상태, 돌려줄 dict, 캐시 초) 를 돌려준다."""
+def parse_programs(page):
+    """비교과 프로그램 목록 한 쪽 → 프로그램 목록 (상태·역량·대상자·제목·부서·신청 기간·참여 기간)."""
+    items = []
+    for m in re.finditer(r"<li[^>]*goView\('([^']+)'\)\">(.*?)</li>", page, re.S):
+        li = m[2]
+        part = lambda key: _text((re.search(rf'id="ctl\d+_{key}"[^>]*>(.*?)</div>', li, re.S) or [None, ""])[1])
+        dates = lambda label: re.search(r"(\d{4}-\d\d-\d\d)\s*~\s*(\d{4}-\d\d-\d\d)", part(label)) or [None, "", ""]
+        apply, period = dates("DateTime_txt"), dates("eduArea")
+        items.append({
+            "id": m[1], "url": PROGRAM_VIEW_URL + m[1],
+            "status": _text((re.search(r'id="ctl\d+_finishDate">(.*?)</span>', li, re.S) or [None, ""])[1]),
+            "skill": part("corecareer_txt").lstrip("#"),   # 핵심역량 (예: 지식탐구). 없을 수도 있다
+            "target": re.sub(r"^대상자\s*:\s*", "", part("targeDept_txt")),
+            "title": part("Title_txt"),
+            "dept": re.sub(r"^부서\s*", "", part("deptrels_txt")),
+            "applyFrom": apply[1], "applyTo": apply[2], "from": period[1], "to": period[2],
+        })
+    if not items and "programZone" not in page:
+        raise CareerError("비교과 프로그램 목록 화면을 읽지 못했습니다 (화면 구조가 바뀌었을 수 있음)")
+    return items
+
+
+def programs(today=None, max_pages=3):
+    """지금 신청할 수 있는('진행중') 비교과 프로그램. 진행중이 먼저 나오므로 마감이 나올 때까지만 쪽을 넘긴다."""
+    today = str(today or datetime.now(KST).date())
+    items = []
+    for p in range(1, max_pages + 1):
+        page = parse_programs(_get(f"{PROGRAM_LIST_URL}&rp={p}"))
+        items += [x for x in page if x["status"] == "진행중" and (not x["applyTo"] or x["applyTo"] >= today)]
+        if not page or any(x["status"] != "진행중" for x in page):
+            break
+    items.sort(key=lambda x: x["applyTo"] or "9999")
+    return {"updated": datetime.now(KST).strftime("%Y-%m-%dT%H:%M"), "source": PROGRAM_LIST_URL, "items": items}
+
+
+def handle(query=None):
+    """query: parse_qs 결과. (HTTP 상태, 돌려줄 dict, 캐시 초) 를 돌려준다."""
+    kind = ((query or {}).get("kind") or [""])[0]
     try:
-        return 200, postings(), CACHE_SECONDS
+        return 200, programs() if kind == "programs" else postings(), CACHE_SECONDS
     except CareerError as e:
         return 503, {"error": str(e)}, 0
     except Exception as e:
@@ -240,7 +282,7 @@ def handle(_query=None):
 
 class handler(BaseHTTPRequestHandler):  # Vercel 이 찾는 이름 (소문자 handler)
     def do_GET(self):
-        status, body, max_age = handle()
+        status, body, max_age = handle(parse_qs(urlparse(self.path).query))
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")

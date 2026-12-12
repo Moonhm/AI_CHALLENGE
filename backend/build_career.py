@@ -1,4 +1,5 @@
-"""수원대 진로취업 포털 채용공고의 상세 내용(직무·업종·근무형태·지역 등)을 받아 frontend/data/career.json 에 쌓는다.
+"""수원대 진로취업 포털 채용공고의 상세 내용(직무·업종·근무형태·지역 등)을 받아 frontend/data/career.json 에 쌓고,
+신청 중인 교내 비교과 프로그램 목록을 frontend/data/career_programs.json 에 저장한다.
 
     python3 backend/build_career.py
 
@@ -20,6 +21,7 @@ sys.path.insert(0, ROOT)
 from api import career  # noqa: E402
 
 OUT = os.path.join(ROOT, "frontend", "data", "career.json")
+OUT_PROGRAMS = os.path.join(ROOT, "frontend", "data", "career_programs.json")   # 교내 비교과 프로그램 (목록만, 상세는 열지 않음)
 
 
 def main():
@@ -44,6 +46,13 @@ def main():
     print("  고용형태:", dict(Counter(x.get("workType") or "미기재" for x in items)))
     if failed:
         print(f"  경고: 직무 표를 읽지 못한 공고 {len(failed)}개 (목록 제목으로 표시):", ", ".join(failed[:10]))
+    try:
+        progs = career.programs()
+    except career.CareerError as e:
+        sys.exit(f"실패(비교과 프로그램): {e} (career_programs.json 은 그대로 둠)")
+    with open(OUT_PROGRAMS, "w", encoding="utf-8") as f:
+        json.dump(progs, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"완료: {os.path.relpath(OUT_PROGRAMS, ROOT)} 신청 중인 비교과 프로그램 {len(progs['items'])}개")
 
 
 if __name__ == "__main__":
