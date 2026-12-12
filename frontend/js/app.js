@@ -916,7 +916,7 @@ function drawJobs() {
     : jobBoard.tab === 'soon' ? '7일 안에 마감되는 공고가 없습니다. 마감일이 적히지 않은 공고(채용시까지 등)는 이 목록에서 빠집니다.'
     : jobBoard.tab === 'saved' ? '저장한 공고가 없습니다. 공고 오른쪽 별 버튼을 누르면 저장되고, 홈의 마감 알림판에 모입니다.'
     : '마감 전 공고가 없습니다. 수원대 진로취업 포털에서 새 공고를 확인해 주세요.';
-  $('#jobsList').innerHTML = (jobBoard.all ? shown : shown.slice(0, JOBS_SHOW)).map(jobRow).join('') || `<p class="${fav && !saved.length ? 'rec-empty' : 'status-box'}">${empty}</p>`;
+  $('#jobsList').innerHTML = (jobBoard.all ? shown : shown.slice(0, JOBS_SHOW)).map(r => jobRow(r)).join('') || `<p class="${fav && !saved.length ? 'rec-empty' : 'status-box'}">${empty}</p>`;
   const more = $('#jobsMore');
   more.hidden = shown.length <= JOBS_SHOW;
   more.textContent = jobBoard.all ? '접기' : `전체 ${shown.length}개 보기`;
@@ -969,7 +969,7 @@ async function loadCampus() {
 }
 function drawCampus() {
   const items = campus.items, more = $('#campusMore');
-  $('#campusList').innerHTML = (campus.all ? items : items.slice(0, CAMPUS_SHOW)).map(campusRow).join('')
+  $('#campusList').innerHTML = (campus.all ? items : items.slice(0, CAMPUS_SHOW)).map(x => campusRow(x)).join('')
     || '<p class="note">지금 신청할 수 있는 프로그램이 없습니다. 진로취업 포털의 비교과 프로그램 일정을 확인해 주세요.</p>';
   $('#campusCount').innerHTML = items.length ? `신청 중인 프로그램 <strong>${items.length}개</strong> · 신청 마감이 가까운 순` : '';
   more.hidden = items.length <= CAMPUS_SHOW;
