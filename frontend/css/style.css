@@ -454,3 +454,15 @@ button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 
 .rec-go{display:block;margin-top:10px}
 @media(max-width:900px){.rec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.rec-grid{grid-template-columns:1fr}}
+
+/* 10. 수원대 채용정보 (채용·취업지원 화면, app.js drawJobs). 목록 모양은 7번 구역 .live-item 을 같이 쓴다 */
+.live-tools.jobs-tools{grid-template-columns:minmax(100px,1fr) minmax(100px,1fr) minmax(180px,2fr) minmax(130px,1fr)}
+.jobs-filter{margin-top:14px}
+.job-item .dday{font-size:17px;color:var(--accent)}
+.job-item .dday.soon{color:#c2413b}
+.chip.job-rec{background:#fff3c4;color:#7a5c00;font-size:12px}
+.job-item .job-co{color:var(--fg)}
+.job-why{margin-top:6px}
+.job-why span.fav{background:#fff6d6;color:#7a5c00}
+.jobs-links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+@media(max-width:760px){.live-tools.jobs-tools{grid-template-columns:1fr 1fr}}

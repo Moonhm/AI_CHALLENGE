@@ -7,6 +7,7 @@
 - data/ 의 원본(엑셀·JSON)이 바뀌면 다음 접속 때 자동으로 build_data.py 를 돌려 반영한다.
   자료에 문제가 있으면 터미널에 이유를 출력하고, 직전 자료로 계속 보여준다.
 - /api/work24 (고용24 중계)는 배포 사이트와 같은 api/work24.py 를 불러 쓴다. 인증키는 저장소 맨 위 .env 에서 읽는다.
+- /api/career (수원대 진로취업 포털 채용공고)는 api/career.py 를 불러 쓴다. 학교 서버가 느려 10초쯤 걸리므로 3시간 동안 기억해 둔다.
 - /api/... 아래에 파이썬 API 를 더 추가할 수 있다 (아래 API_ROUTES). 단, 배포 사이트에서도 쓰려면
   api/work24.py 처럼 저장소 맨 위 api/ 폴더에 Vercel 서버 함수로 만들어야 한다.
 """
@@ -17,6 +18,7 @@ import json
 import os
 import sys
 import threading
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -24,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_data  # noqa: E402
 
 sys.path.insert(0, build_data.ROOT)
-from api import work24  # noqa: E402  저장소 맨 위 api/work24.py (Vercel 서버 함수와 같은 코드)
+from api import career, work24  # noqa: E402  저장소 맨 위 api/*.py (Vercel 서버 함수와 같은 코드)
 
 FRONTEND = os.path.join(build_data.ROOT, "frontend")
 _lock = threading.Lock()
@@ -77,9 +79,23 @@ def api_work24(req):
     return status, body
 
 
+_career = {"at": 0, "body": None}
+
+
+def api_career(_req):
+    """배포 사이트에서는 Vercel 이 3시간 캐시한다. 미리보기 서버도 같은 시간 동안 받은 결과를 다시 쓴다."""
+    if _career["body"] is None or time.time() - _career["at"] > career.CACHE_SECONDS:
+        status, body, _cache = career.handle()
+        if status != 200:
+            return status, body
+        _career.update(at=time.time(), body=body)
+    return 200, _career["body"]
+
+
 API_ROUTES = {
     "/api/health": api_health,
     "/api/work24": api_work24,
+    "/api/career": api_career,
 }
 
 

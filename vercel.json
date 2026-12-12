@@ -2,5 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "outputDirectory": "frontend",
-  "regions": ["icn1"]
+  "regions": ["icn1"],
+  "functions": {
+    "api/career.py": { "maxDuration": 60 }
+  }
 }

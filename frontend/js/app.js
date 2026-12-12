@@ -6,9 +6,9 @@
 /* ── 1. 설정 ─────────────────────────────────────────────── */
 // 외부 연동: API 키를 이 파일에 넣지 말 것 (누구나 볼 수 있음). 서버 쪽 중계 주소만 적는다.
 // work24: 고용24 중계 서버 함수 (저장소 맨 위 api/work24.py). 키는 Vercel 환경변수·.env 에 있다.
-// saramin: 응답 형식 {items:[{title, organization, url, description}]}. 빈 문자열이면 연동하지 않는다.
-const API_ENDPOINTS = { work24: 'api/work24', saramin: '' };
-const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json', work24Areas: 'data/work24_areas.json' };
+// career: 수원대 진로취업 포털 채용공고 목록 (api/career.py, 키 없음)
+const API_ENDPOINTS = { work24: 'api/work24', career: 'api/career' };
+const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json', work24Areas: 'data/work24_areas.json', career: 'data/career.json' };
 const PROGRAMS = [
   ['국민취업지원제도', '취업 상담 및 취업지원 서비스 안내'],
   ['국민내일배움카드', '직업훈련 및 역량 개발 지원 안내'],
@@ -117,6 +117,7 @@ function toggleSaved(item) {
   try { localStorage.setItem(FAV_KEY, JSON.stringify(saved)); canPersist = true } catch (e) { canPersist = false; }
   renderSaved();
   if (liveStarted) renderRecs();   // 채용·취업지원 화면을 연 적이 있으면 맞춤 추천도 다시 계산
+  if (jobBoard.items) drawJobs();      // 수원대 채용정보의 '내 관심 직무'도
   $('#savedStatus').textContent = item.name + (active ? ' 즐겨찾기 해제' : ' 즐겨찾기 추가');
 }
 function openSaved(item) {
@@ -292,7 +293,6 @@ function recommend() {
 
 function renderLinks() {
   $('#policyList').innerHTML = PROGRAMS.map(([n, d]) => `<article><h3>${n}</h3><p>${d} · 모집 여부와 자격은 고용24에서 확인</p></article>`).join('');
-  loadExternal('saramin', $('#recruitList'));
 }
 
 // 고용24 목록 (고용센터 프로그램 programs, 내일배움카드 훈련과정 training). 채용·취업지원 화면을 처음 열 때 불러온다.
@@ -554,23 +554,127 @@ async function renderRecs() {
   }).join('') + (saved.length > REC_MAX_FAV ? `<p class="note">즐겨찾기가 많아 최근 저장한 ${REC_MAX_FAV}개 직무만 보여줍니다.</p>` : '');
 }
 const loadTraining = () => loadLive('training', { area1: $('#trainingArea1').value, area2: $('#trainingArea2').value, q: $('#trainingQuery').value.trim() });
-function searchSaramin() {
-  const q = $('#recruitQuery').value.trim();
-  if (!q) { $('#recruitList').innerHTML = '<p class="note">검색할 직무를 입력해 주세요.</p>'; $('#recruitQuery').focus(); return }
-  $('#recruitList').innerHTML = '';
-  window.open('https://www.saramin.co.kr/zf_user/search?searchword=' + encodeURIComponent(q), '_blank', 'noopener');
-}
-async function loadExternal(key, el) {
-  if (!API_ENDPOINTS[key]) return;
+/* 수원대 채용정보 (채용·취업지원 화면). 수원대 진로취업 포털 '채용정보 > 학교제공채용정보'의 마감 전 공고.
+   ① 실시간 목록: 서버 함수 api/career.py 가 학교 포털 목록 화면을 읽는다 (Vercel 3시간 캐시)
+   ② 상세(직무·업종·근무형태·지역·급여): data/career.json. backend/build_career.py 가 공고마다 한 번만 받아 둔다
+      (상세 화면을 열면 학교 포털 조회수가 오르므로 실시간으로는 열지 않는다)
+   ①에 ②를 공고 열쇠(key)로 붙인다. 새 공고는 ②를 다시 만들기 전까지 회사·제목·마감일만 보인다. ①이 안 되면 ②만 쓴다.
+   '내 관심 직무': 즐겨찾기 직무 → 직무 분야(groupForFav) → 직무 이름 낱말 + 분야 낱말(keywords·trainKeywords).
+   낱말이 공고의 직무 이름에 있으면 3점, 수행업무·응시자격에 있으면 1점, JOB_MATCH_MIN 점 이상을 점수 순으로.
+   공고 4개 중 1개 넘게 나오는 흔한 낱말(예: 관리)은 직무 이름에 있을 때만 센다. */
+const JOBS_SHOW = 8, JOB_MATCH_MIN = 4;
+const JOB_STOP = new Set([...REC_STOP, '운영', '관리', '지원', '업무', '담당', '일반', '사원', '서비스']);   // 직무 이름에서 빼는 흔한 낱말
+const CAREER_HOME = 'https://career.suwon.ac.kr/';
+const CAREER_DETAIL = ['jobs', 'moreJobs', 'industry', 'size', 'area', 'workType', 'pay', 'deadlineNote', 'text'];   // ②에서 붙이는 칸 (api/career.py DETAIL_KEYS)
+const jobBoard = { tab: '', all: false, items: null };   // 거르기 상태 (tab: '' 전체 · rec 추천채용 · fav 내 관심 직무)
+const careerUrl = u => typeof u === 'string' && u.startsWith(CAREER_HOME) ? u : CAREER_HOME;
+async function fetchCareer() {
+  const snap = fetch(DATA_FILES.career).then(r => r.ok ? r.json() : null).catch(() => null);
+  let live = null;
   try {
-    const response = await fetch(API_ENDPOINTS[key]);
-    if (!response.ok) throw Error('HTTP ' + response.status);
-    const { items } = await response.json();
-    el.innerHTML = items.map(x => {
-      let u; try { u = new URL(x.url); if (!['https:', 'http:'].includes(u.protocol)) return '' } catch { return '' }
-      return `<article class="rec"><h3><a href="${esc(u.href)}" target="_blank" rel="noopener">${esc(x.title)}</a></h3><p>${esc(x.organization || '')} · ${esc(x.description || '')}</p></article>`
-    }).join('') || '<p class="note">조회 결과 없음</p>';
-  } catch (e) { el.innerHTML = '<p class="note">정보를 불러오지 못했습니다. 공식 사이트에서 확인해주세요.</p>' }
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);   // 학교 서버가 느려 처음 부를 때 10초쯤 걸린다
+    const r = await fetch(API_ENDPOINTS.career, { signal: ctl.signal });
+    const body = await r.json().catch(() => null);
+    clearTimeout(timer);
+    if (r.ok && body && Array.isArray(body.items)) live = body;
+  } catch (e) { /* 아래에서 ②만으로 */ }
+  const s = await snap;
+  if (!live && !(s && Array.isArray(s.items))) throw Error('실시간 목록과 미리 받아 둔 자료를 모두 불러오지 못함');
+  const known = Object.fromEntries((s ? s.items : []).map(x => [x.key, x]));
+  const today = todayKST();
+  const items = (live || s).items
+    .map(x => { const d = known[x.key]; return d ? { ...x, ...Object.fromEntries(CAREER_DETAIL.filter(k => k in d).map(k => [k, d[k]])) } : x })
+    .filter(x => !x.deadline || x.deadline >= today);   // 미리 받은 자료는 시간이 지나면 마감된 공고가 섞이므로
+  return { items, mode: live ? 'live' : 'snapshot', updated: (live || s).updated };
+}
+function setCareerMode(mode, updated) {   // 고용24 표시와 같은 방식: 실시간이면 노란 점, 아니면 마우스를 올렸을 때 받은 시각
+  document.querySelectorAll('[data-career-chip]').forEach(c => {
+    c.classList.toggle('on', mode === 'live');
+    c.title = mode === 'live' ? '' : `수원대 진로취업 포털 자료 ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 ${updated.slice(11, 16)} 기준`;
+  });
+}
+async function loadJobs() {
+  $('#jobsList').innerHTML = '<p class="note">수원대 진로취업 포털에서 불러오는 중… (학교 서버가 느려 10초쯤 걸릴 수 있습니다)</p>';
+  let got;
+  try { got = await fetchCareer() } catch (e) {
+    $('#jobsList').innerHTML = `<p class="note">채용공고를 불러오지 못했습니다. <a href="${CAREER_HOME}" target="_blank" rel="noopener">수원대 진로취업 포털</a>에서 직접 확인해 주세요. (${esc(e.message)})</p>`;
+    return;
+  }
+  jobBoard.items = got.items;
+  setCareerMode(got.mode, got.updated);
+  const count = key => { const n = {}; got.items.forEach(x => key(x).forEach(k => n[k] = (n[k] || 0) + 1)); return Object.entries(n).sort((a, b) => b[1] - a[1]) };
+  $('#jobsType').innerHTML = opts([['', '전체'], ...count(x => (x.workType || '').split('·').filter(Boolean)).map(([k, n]) => [k, `${k} (${n})`])], '');
+  $('#jobsArea').innerHTML = opts([['', '전체'], ...count(x => x.area ? [x.area.split(' ')[0]] : []).map(([k, n]) => [k, `${k} (${n})`])], '');
+  drawJobs();
+}
+// 낱말이 글에 있는지. 영어 낱말(AI, CAD …)은 다른 낱말 속(예: mAIl)에 든 것은 세지 않는다
+const hasWord = (hay, w) => /^[a-z0-9+#.]+$/i.test(w)
+  ? new RegExp(`(^|[^a-z0-9])${w.replace(/[.+#]/g, '\\$&')}($|[^a-z0-9])`, 'i').test(hay) : hay.includes(w.toLowerCase());
+function jobMatcher(items) {
+  const plans = saved.map(f => {
+    const g = groupForFav(f);
+    return { f, words: [...new Set([...nameWords(f.name).filter(w => !JOB_STOP.has(w)), ...(g ? [...g.keywords, ...(g.trainKeywords || [])] : [])])].filter(w => w.length >= 2) };
+  });
+  if (!plans.length) return () => null;
+  const bodies = items.filter(x => x.text || (x.jobs || []).length).map(x => ((x.jobs || []).join(' ') + ' ' + (x.text || '')).toLowerCase());
+  const generic = new Set([...new Set(plans.flatMap(p => p.words))].filter(w => bodies.filter(b => hasWord(b, w)).length > bodies.length / 4));
+  return x => {
+    const title = (x.jobs || []).join(' ').toLowerCase(), body = title + ' ' + (x.text || '').toLowerCase();
+    if (!body.trim()) return null;   // 상세를 아직 받지 않은 새 공고
+    let best = null;
+    plans.forEach(({ f, words }) => {
+      let inTitle = words.filter(w => hasWord(title, w));
+      inTitle = inTitle.filter(w => !inTitle.some(o => o !== w && o.includes(w)));   // '개발자'가 있으면 '개발'은 따로 세지 않는다
+      const inBody = words.filter(w => !generic.has(w) && !inTitle.some(o => o.includes(w) || w.includes(o)) && hasWord(body, w));
+      const score = 3 * inTitle.length + inBody.length;
+      if (score >= JOB_MATCH_MIN && (!best || score > best.score)) best = { score, fav: f.name, words: [...inTitle, ...inBody] };
+    });
+    return best;
+  };
+}
+const ddays = d => Math.round((new Date(d + 'T00:00:00+09:00') - new Date(todayKST() + 'T00:00:00+09:00')) / 864e5);
+function jobRow({ x, m }) {
+  const left = x.deadline ? ddays(x.deadline) : null;
+  const when = x.deadline
+    ? `<b class="dday${left <= 3 ? ' soon' : ''}">${left === 0 ? 'D-DAY' : 'D-' + left}</b><span>${md(x.deadline)}${x.deadlineNote ? ' ' + esc(x.deadlineNote) : ''}</span><span>마감</span>`
+    : `<b class="dday">상시</b><span>${esc(x.deadlineNote || '채용시까지')}</span>`;
+  const title = (x.jobs || []).length ? x.jobs.join(' · ') + (x.moreJobs ? ` 외 ${x.moreJobs}개` : '') : x.title;
+  const facts = [x.workType, x.area, x.size, x.pay].filter(Boolean).map(esc).join(' · ');
+  return `<article class="live-item job-item"><div class="live-when">${when}</div><div>`
+    + `<h3><a href="${esc(careerUrl(x.url))}" target="_blank" rel="noopener">${esc(title)}</a>${x.recommend ? ' <span class="chip job-rec">추천채용</span>' : ''}</h3>`
+    + `<p class="job-co">${esc(x.company)}${x.industry ? ' · ' + esc(x.industry) : ''}</p>${facts ? `<p>${facts}</p>` : ''}`
+    + (m ? `<div class="rec-why job-why"><span class="fav">★ ${esc(m.fav)}</span>${m.words.slice(0, 4).map(w => `<span>${esc(w)}</span>`).join('')}</div>` : '')
+    + '</div></article>';
+}
+function drawJobs() {
+  if (!jobBoard.items) return;
+  const type = $('#jobsType').value, area = $('#jobsArea').value, terms = $('#jobsQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const match = jobMatcher(jobBoard.items);
+  const rows = jobBoard.items.filter(x => (!type || (x.workType || '').split('·').includes(type)) && (!area || (x.area || '').startsWith(area))
+    && terms.every(t => [x.company, x.title, ...(x.jobs || []), x.industry, x.area, x.workType, x.size, x.text].join(' ').toLowerCase().includes(t)))
+    .map(x => ({ x, m: match(x) }));
+  const n = { '': rows.length, rec: rows.filter(r => r.x.recommend).length, fav: rows.filter(r => r.m).length };
+  $('#jobsFilter').innerHTML = [['', '전체'], ['rec', '추천채용'], ['fav', '★ 내 관심 직무']]
+    .map(([k, label]) => `<button type="button" data-tab="${k}" aria-pressed="${jobBoard.tab === k}">${label} ${n[k]}</button>`).join('');
+  const fav = jobBoard.tab === 'fav', byDeadline = (a, b) => (a.x.deadline || '9999').localeCompare(b.x.deadline || '9999');
+  $('#jobsSort').disabled = fav;   // 관심 직무는 관련도 순
+  const shown = rows.filter(r => jobBoard.tab === 'rec' ? r.x.recommend : fav ? r.m : true)
+    .sort(fav ? (a, b) => b.m.score - a.m.score || byDeadline(a, b) : $('#jobsSort').value === 'new' ? (a, b) => b.x.posted.localeCompare(a.x.posted) : byDeadline);
+  const empty = fav && !saved.length
+    ? '아직 즐겨찾기한 직무가 없습니다. <a href="#paths">진출 지도</a>나 <a href="#guide">직무 가이드</a>에서 관심 직무 옆 ☆를 누르면, 관련된 공고를 골라 드립니다.'
+    : fav ? '즐겨찾기한 직무와 관련된 공고가 지금은 없습니다. 전체 공고를 살펴보거나 검색해 보세요.'
+    : '조건에 맞는 공고가 없습니다. 검색어나 조건을 바꿔 보세요.';
+  $('#jobsList').innerHTML = (jobBoard.all ? shown : shown.slice(0, JOBS_SHOW)).map(jobRow).join('') || `<p class="${fav && !saved.length ? 'rec-empty' : 'note'}">${empty}</p>`;
+  const more = $('#jobsMore');
+  more.hidden = shown.length <= JOBS_SHOW;
+  more.textContent = jobBoard.all ? '접기' : `전체 ${shown.length}개 보기`;
+  const fresh = rows.filter(r => !(r.x.jobs || []).length && !r.x.text).length;
+  $('#jobsCount').innerHTML = shown.length ? `${fav ? '관심 직무 관련 공고' : '마감 전 공고'} <strong>${shown.length}개</strong> · ${fav ? '관련도 순' : $('#jobsSort').value === 'new' ? '최근 등록 순' : '마감이 가까운 순'}`
+    + (fresh ? ` · 새로 올라온 ${fresh}개는 회사·마감일만 표시` : '') : '';
+}
+function searchSaramin() {   // 수원대 공고 밖에서 더 찾고 싶을 때. 검색 칸의 낱말로 사람인 검색
+  const q = $('#jobsQuery').value.trim();
+  window.open(q ? 'https://www.saramin.co.kr/zf_user/search?searchword=' + encodeURIComponent(q) : 'https://www.saramin.co.kr/', '_blank', 'noopener');
 }
 
 /* ── 6. 이동(라우팅): 주소의 #home, #dept … 에 맞는 화면만 보인다 ─ */
@@ -579,7 +683,7 @@ let pendingScroll = null;   // 다른 화면으로 옮긴 뒤 스크롤할 대�
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   VIEWS.forEach(x => $('#v-' + x).hidden = x !== v);
-  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); renderRecs(); }
+  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); renderRecs(); loadJobs(); }
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
 }
 function scrollToTarget(target) { requestAnimationFrame(() => requestAnimationFrame(() => { const el = $(target); if (el) el.scrollIntoView({ block: 'start' }) })) }
@@ -608,8 +712,11 @@ function bindEvents() {
   $('#caseReset').onclick = () => { $('#caseQuery').value = ''; $('#caseCompany').value = ''; $('#caseYear').value = ''; renderCases(); };
   $('#homeGo').onclick = () => { setDept($('#homeDept').value); location.hash = 'dept' };
   $('#recommend').onclick = recommend;
-  $('#recruitSearch').onclick = searchSaramin;
-  $('#recruitQuery').onkeydown = e => { if (e.key === 'Enter') searchSaramin() };
+  ['#jobsType', '#jobsArea', '#jobsSort'].forEach(id => $(id).onchange = () => { jobBoard.all = false; drawJobs() });
+  $('#jobsQuery').oninput = () => { jobBoard.all = false; drawJobs() };
+  $('#jobsFilter').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { jobBoard.tab = b.dataset.tab; jobBoard.all = false; drawJobs() } };
+  $('#jobsMore').onclick = () => { jobBoard.all = !jobBoard.all; drawJobs() };
+  $('#saraminGo').onclick = searchSaramin;
   $('#programsOffice').onchange = () => { $('#programsCenter').value = ''; loadPrograms() };
   $('#programsCenter').onchange = () => { live.programs.all = false; drawLive('programs') };
   $('#trainingArea1').onchange = () => { fillArea2(); loadTraining() };

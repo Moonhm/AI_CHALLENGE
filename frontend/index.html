@@ -275,11 +275,29 @@
     <button class="more" id="trainingMore" type="button" hidden></button>
     <p style="margin:14px 0 0"><a class="btn" href="https://www.work24.go.kr/hr/a/a/1100/trnnCrsInf0.do" target="_blank" rel="noopener">고용24 훈련 통합검색</a></p>
   </div>
-  <div class="panel">
-    <div class="headrow"><h2>채용 공고</h2><span class="chip info">사람인 · 연동 준비</span></div>
-    <p class="note">API 연결 전입니다. 실제 채용 공고를 임의로 표시하지 않습니다.</p>
-    <div class="controls"><input type="search" id="recruitQuery" placeholder="관심 직무 검색"><button class="btn solid" id="recruitSearch">사람인 검색</button></div>
-    <div id="recruitList"></div>
+  <!-- 수원대 채용정보: 수원대 진로취업 포털 '채용정보 > 학교제공채용정보'의 마감 전 공고 (README '수원대 채용정보').
+       목록은 서버 함수 api/career.py 가 실시간으로 읽고, 직무·업종 같은 상세는 미리 받아 둔 data/career.json 에서 붙인다 (app.js drawJobs) -->
+  <div class="panel" id="jobsPanel">
+    <div class="headrow"><h2>수원대 채용정보</h2><span class="chip w24" data-career-chip>진로취업 포털 실시간 반영 중</span></div>
+    <p class="note">수원대 진로취업 포털에 학교가 올린 채용공고 중 마감 전인 것입니다. <b>추천채용</b>은 학교가 학생을 기업에 추천해 주는 공고이며, 지원 방법은 공고 원문에 있습니다. 직무 이름을 누르면 원문이 열립니다.</p>
+    <div class="live-tools jobs-tools">
+      <div><label class="lbl" for="jobsType">고용형태</label><select id="jobsType"><option value="">전체</option></select></div>
+      <div><label class="lbl" for="jobsArea">근무 지역</label><select id="jobsArea"><option value="">전체</option></select></div>
+      <div><label class="lbl" for="jobsQuery">검색</label><input type="search" id="jobsQuery" maxlength="30" placeholder="회사, 직무, 업종 (예: 마케팅, 반도체)"></div>
+      <div><label class="lbl" for="jobsSort">정렬</label><select id="jobsSort"><option value="deadline">마감이 가까운 순</option><option value="new">최근 등록 순</option></select></div>
+    </div>
+    <div class="chips jobs-filter" id="jobsFilter" role="group" aria-label="공고 거르기"></div>
+    <p class="live-count" id="jobsCount" aria-live="polite"></p>
+    <div id="jobsList" class="live-list"></div>
+    <button class="more" id="jobsMore" type="button" hidden></button>
+    <details class="rec-how"><summary>'내 관심 직무' 공고는 어떻게 골랐나요?</summary>
+      <ol>
+        <li>즐겨찾기한 직무를 직무 분야로 묶고(예: 소프트웨어 개발자 → SW·데이터·보안), 직무 이름과 분야 낱말(개발, 데이터, 파이썬 …)을 모읍니다.</li>
+        <li>그 낱말이 공고의 직무 이름에 있으면 3점, 수행업무·응시자격에 있으면 1점입니다. 4점 이상인 공고를 점수 순으로 보여줍니다.</li>
+        <li>공고 4개 중 1개 넘게 나오는 흔한 낱말(예: 관리)은 직무 이름에 있을 때만 셉니다. 카드 아래에 일치한 낱말을 적었습니다.</li>
+      </ol>
+    </details>
+    <p class="jobs-links"><a class="btn" href="https://career.suwon.ac.kr/" target="_blank" rel="noopener">수원대 진로취업 포털</a><button type="button" class="btn" id="saraminGo">사람인에서 검색</button></p>
   </div>
   <div class="panel"><h2>교내 취업지원</h2><a class="btn" href="https://www.suwon.ac.kr/index.html?menuno=677" target="_blank" rel="noopener">수원대 취업공지</a></div>
 </section>
