@@ -305,7 +305,7 @@ function renderCases() {
   const rows = all.filter(r => (!company.value || r.orgType === company.value) && (!year.value || String(r.year) === year.value) && terms.every(t => CASE_SEARCH.map(k => String(r[k] ?? '')).join(' ').toLowerCase().includes(t)));
   const filtered = query.value.trim() || company.value || year.value;
   const shown = caseAll ? rows : rows.slice(0, CASE_SHOW);
-  $('#caseCount').innerHTML = `전체 <strong>${all.length}건</strong> 중 <strong>${rows.length}건</strong>${shown.length < rows.length ? ` (지금 ${shown.length}건 보임)` : ''}${filtered ? ' · 검색·필터 적용 중' : ''}`;
+  $('#caseCount').innerHTML = `전체 <strong>${all.length}건</strong> 중 <strong>${rows.length}건</strong>${filtered ? ' · 검색·필터 적용 중' : ''}`;
   $('#caseReset').disabled = !filtered;
   const value = v => v == null || v === '' ? '미기재' : esc(v);
   $('#caseCards').innerHTML = shown.map(r => `<article class="case"><div class="case-meta"><span>${esc(r.year)}년 졸업</span><span>·</span><span>가상 사례</span></div><div class="case-head"><h3>${value(r.job)}</h3>${star(caseFav(r))}</div><div class="case-meta"><span class="chip info">${value(r.orgType)}</span><span>${value(r.status)}</span></div><div class="case-specs"><div><span>학점 (4.5 만점)</span><b>${r.gpa == null ? '미기재' : esc(Number(r.gpa).toFixed(2))}</b></div><div><span>TOEIC</span><b>${value(r.toeic)}${typeof r.toeic === 'number' ? '점' : ''}</b></div></div><dl class="case-creds"><dt>자격증·면허</dt><dd>${value(r.certs)}</dd><dt>기타 어학</dt><dd>${value(r.lang)}</dd></dl><div class="case-activity"><h4>주요 활동</h4><strong>${value(r.activity)}</strong><p>${value(r.detail)}</p></div><div class="case-result"><span>성과·수상</span>${value(r.result)}</div></article>`).join('')
