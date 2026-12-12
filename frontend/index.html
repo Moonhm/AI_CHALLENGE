@@ -209,8 +209,10 @@
     <div class="panel"><h2>관련 자격증 보유 인원 (수원대 전체)</h2><div class="bars" id="gCerts"></div><p class="note" id="gCertNote">분석 대상자 전체의 보유 인원입니다. 이 직무 취업자만 따로 센 수치는 아닙니다.</p></div>
   </div>
   <div class="panel">
-    <div class="headrow"><h2>준비 로드맵</h2><span class="chip warn">규칙 기반 예시 · 팀 검증 필요</span></div>
+    <!-- 가상 졸업생 사례 중 이 분야 직무(job_groups.json caseJobs)로 간 사례를 모아 만든다 (app.js renderRoadmap) -->
+    <div class="headrow"><h2>준비 로드맵</h2><span class="chip warn" id="roadmapChip">가상 사례 기반 · 실제 졸업생 아님</span></div>
     <div class="steps" id="steps"></div>
+    <p class="note" id="roadmapNote"></p>
   </div>
   <div class="panel">
     <h2>수원대 취업자 평균 스펙 (참고)</h2>

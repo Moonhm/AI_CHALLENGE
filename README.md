@@ -46,6 +46,7 @@ AI_CHALLENGE/
 | 가상 졸업생 사례 | `data/수원대_학과별_가상졸업생_840명.xlsx` |
 | 학과별 취업률, 진출 분야, 자격증, 급여 등 통계 | `data/school_stats.json` |
 | 직무 가이드 분야, 관심사로 직무 찾기 낱말 | `data/job_groups.json` (관심사 추천은 `keywords`, 채용공고 맞추기는 `jobKeywords`, 훈련과정은 `trainKeywords`) |
+| 직무 가이드 준비 로드맵 | 가상 졸업생 직무 → 분야 연결은 `data/job_groups.json` 의 `caseJobs`, 집계·문구는 `frontend/js/app.js` 의 `renderRoadmap` (엑셀에 새 직무를 넣으면 `caseJobs` 에도 넣는다. 빠지면 빌드가 경고) |
 | 자료 검사 규칙, 미리보기 서버 | `backend/` |
 | 고용24 목록 (불러오는 조건, 지역, 빼는 과정) | `api/work24.py` (화면 모양은 `frontend/js/app.js` 의 `LIVE_ROW`) |
 | 관심 직무 맞춤 정부 지원 과정 (추천 규칙) | 분야별 NCS 코드·제목 낱말은 `data/job_groups.json` 의 `ncs`·`trainKeywords`, 점수 계산은 `frontend/js/app.js` 의 `renderRecs` |

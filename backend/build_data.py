@@ -200,6 +200,23 @@ def build_graduates(stats):
     return {"columns": keys, "rows": out}
 
 
+def check_case_jobs(groups, grads):
+    """준비 로드맵용 caseJobs (가상 졸업생 직무 → 직무 분야) 가 엑셀의 직무와 맞는지 본다."""
+    job_i = grads["columns"].index("job")
+    sim_jobs = {r[job_i] for r in grads["rows"] if r[job_i]}
+    seen = {}
+    for g in groups["groups"]:
+        for j in g.get("caseJobs", []):
+            if j in seen:
+                warnings.append(f"직무 분야 caseJobs: '{j}'이(가) '{seen[j]}'와 '{g['name']}' 두 곳에 있습니다 (한 곳에만 두세요).")
+            seen[j] = g["name"]
+            if j not in sim_jobs:
+                warnings.append(f"직무 분야 '{g['name']}' caseJobs: '{j}'이(가) 가상 졸업생 엑셀의 현재 직무에 없습니다 (글자를 맞추세요).")
+    missing = sorted(sim_jobs - set(seen))
+    if missing:
+        warnings.append(f"가상 졸업생 직무 {len(missing)}개가 어느 분야 caseJobs 에도 없어 준비 로드맵에서 빠집니다: {', '.join(missing[:10])}")
+
+
 def write_json(name, obj, rows_key=None):
     """rows_key 목록은 한 줄에 한 항목씩 써서 git 에서 바뀐 줄만 보이게 한다."""
     c = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
@@ -220,6 +237,7 @@ def build(verbose=True):
     stats = build_stats()
     groups = build_groups(stats)
     grads = build_graduates(stats)
+    check_case_jobs(groups, grads)
     os.makedirs(OUT, exist_ok=True)
     write_json("stats.json", stats)
     write_json("job_groups.json", groups)

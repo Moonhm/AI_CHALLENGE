@@ -31,7 +31,7 @@ const store = {
 };
 
 /* ── 3. 데이터 (init 에서 채움) ──────────────────────────── */
-let D, GROUPS, SIM;                       // 통계, 직무 분야, 가상 졸업생
+let D, GROUPS, SIM, CASE_GROUP;           // 통계, 직무 분야, 가상 졸업생, 가상 졸업생 직무 → 분야 id (job_groups.json caseJobs)
 let COL, EMP_COLS, schoolY, schoolRate, schoolPool, certMap, jobMap, jobTotal, PATH_TOTAL, TOEIC;
 let state;
 
@@ -54,6 +54,7 @@ async function loadData() {
   D = stats;
   GROUPS = groups.groups;
   SIM = grads.rows.map(r => Object.fromEntries(grads.columns.map((c, i) => [c, r[i]])));
+  CASE_GROUP = Object.fromEntries(GROUPS.flatMap(g => (g.caseJobs || []).map(j => [j, g.id])));
 
   COL = Object.fromEntries(D.deptColumns.map((n, i) => [n, i]));
   EMP_COLS = D.deptColumns.filter(n => n !== '졸업자' && n !== '취업대상자').map(n => COL[n]);
@@ -266,12 +267,46 @@ function renderGuide() {
   const certs = g.certs.filter(c => certMap[c]).map(c => [c, certMap[c]]).sort((a, b) => b[1] - a[1]);
   bars($('#gCerts'), certs.map(r => [r[0], r[1], `${fmt(r[1])}명`]));
   $('#gCertNote').textContent = '분석 대상자 전체의 보유 인원입니다. 이 직무 취업자만 따로 센 수치는 아닙니다.' + (g.certNote ? ' ' + g.certNote : '');
-  const topJobs = jobs.slice(0, 2).map(j => j[0]), topCerts = certs.slice(0, 2).map(c => c[0]);
-  $('#steps').innerHTML = [
-    ['탐색', '1~2학년', [`${esc(d.dept)} 선배 취업 현황 확인 → <a href="#dept">학과 현황</a>`, `선배들이 많이 간 직무 살펴보기: ${topJobs.map(esc).join(', ') || '—'}`, '<span class="todo">진로 탐색 교내 프로그램</span>']],
-    ['준비', '3학년', [topCerts.length ? `자격증 준비: ${topCerts.map(esc).join(', ')}` : '직무별 면허·자격 요건 확인', `어학: 수원대 취업자 토익 중앙값 ${TOEIC['중앙값'][1]}점 참고`, `현장실습·인턴 지원 (취업자 중 참여 ${D.spec.internPct}%)`, '<span class="todo">직무 역량 교내 프로그램</span>']],
-    ['지원', '4학년', ['<span class="todo">같은 직무 졸업생 멘토링 신청 (커리어넷 연계)</span>', '<span class="todo">자기소개서·면접 교내 프로그램</span>', '<a href="https://www.suwon.ac.kr/index.html?menuno=816" target="_blank" rel="noopener">취업지원과 상담 안내</a>']],
-  ].map(([t, w, items]) => `<div class="step"><div class="when">${w}</div><h3>${t}</h3><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`).join('');
+  renderRoadmap(g, d);
+}
+/* 준비 로드맵: 가상 졸업생 사례(graduates.json) 중 이 분야 직무로 간 사례를 모아 단계별로 보여준다.
+   어느 직무가 어느 분야인지는 data/job_groups.json 의 caseJobs (빌드할 때 빠진 직무가 있으면 경고).
+   탐색: 간 직무·기업 유형·학과 / 준비: 자격증·토익·학점·활동 / 지원: 수상·본선 비율, 활동 예시, 채용정보·상담 */
+const countTop = (vals, k = 3) => Object.entries(vals.reduce((a, v) => (v && (a[v] = (a[v] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1]).slice(0, k);
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null };
+function renderRoadmap(g, d) {
+  const R = SIM.filter(r => CASE_GROUP[r.job] === g.id), n = R.length;
+  $('#roadmapChip').textContent = `가상 사례 ${n}명 기반 · 실제 졸업생 아님`;
+  $('#roadmapNote').textContent = `가상 졸업생 사례(시연용 ${SIM.length}명) 중 ${g.name} 분야 직무로 간 ${n}명을 모은 숫자입니다. 실제 졸업생 통계가 아닙니다.`;
+  if (!n) { $('#steps').innerHTML = '<p class="note">이 분야로 연결된 가상 사례가 없습니다.</p>'; return }
+  const share = c => Math.round(c / n * 100) + '%';
+  const named = pairs => pairs.map(([v, c]) => `${esc(v)} <b class="num">${c}</b>명`).join(' · ');
+  const mine = R.filter(r => r.dept === d.dept).length;
+  const noCert = R.filter(r => !r.certs || r.certs === '없음').length;
+  const certs = countTop(R.flatMap(r => !r.certs || r.certs === '없음' ? [] : String(r.certs).split(',').map(c => c.trim())));
+  const toeic = R.map(r => r.toeic).filter(v => typeof v === 'number');
+  const gpas = R.map(r => r.gpa).filter(v => typeof v === 'number');
+  const award = R.filter(r => /상|본선/.test(r.result || ''));   // 우수상·장려상·본선 진출
+  const seen = new Set(), examples = [...award, ...R].filter(r => r.detail && !seen.has(r.job) && seen.add(r.job)).slice(0, 2);
+  const steps = [
+    ['탐색', '1~2학년', [
+      `이 분야로 간 선배 <b class="num">${n}</b>명의 직무: ${named(countTop(R.map(r => r.job)))}`,
+      `많이 간 곳: ${countTop(R.map(r => r.orgType)).map(([v, c]) => `${esc(v)} ${share(c)}`).join(' · ')}`,
+      `주로 온 학과: ${countTop(R.map(r => r.dept)).map(([v]) => esc(v)).join(' · ')}`,
+      mine ? `내 학과(${esc(d.dept)})에서 이 분야로 간 선배 <b class="num">${mine}</b>명 → <a href="#dept">학과 현황에서 사례 보기</a>`
+        : `내 학과(${esc(d.dept)})에서 이 분야로 간 가상 선배는 없습니다. 위 학과 선배들의 사례를 참고하세요.`]],
+    ['준비', '3학년', [
+      `자격증: ${named(certs)}${noCert ? ` (자격증 없이 간 선배 ${share(noCert)})` : ''}`,
+      toeic.length ? `어학: 토익 중앙값 <b class="num">${median(toeic)}</b>점 (점수가 있는 선배 ${share(toeic.length)} 기준)` : '어학: 토익 점수를 낸 선배가 없습니다.',
+      `학점: 평균 <b class="num">${(gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2)}</b> (4.5 만점)`,
+      `많이 한 활동: ${countTop(R.map(r => r.activity)).map(([v]) => esc(v)).join(' · ')}`]],
+    ['지원', '4학년', [
+      award.length ? `공모전·경진대회 수상·본선 진출 선배 ${share(award.length)}. 활동 결과물을 포트폴리오로 정리` : '활동 결과물(보고서·발표 자료)을 포트폴리오로 정리',
+      ...examples.map(r => `선배 활동 예: ‘${esc(String(r.detail).split(':')[0])}’ (${esc(r.activity)}) → ${esc(r.job)}`),
+      '<a href="#links">채용·취업지원</a>에서 수원대 채용정보·추천채용 확인',
+      '<a href="https://www.suwon.ac.kr/index.html?menuno=816" target="_blank" rel="noopener">취업지원과 상담 안내</a>']],
+  ];
+  $('#steps').innerHTML = steps.map(([t, w, items]) => `<div class="step"><div class="when">${w}</div><h3>${t}</h3><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`).join('');
 }
 function renderSpec() {
   const t = TOEIC, s = D.spec;
