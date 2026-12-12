@@ -289,22 +289,27 @@ function renderDept() {
     tip: r => [r[3].r == null ? '취업대상자 없음' : `취업률 ${pct(r[3].r)}`, r[3].r == null ? [] : [`취업대상자 ${fmt(r[3].t)}명 중 취업자 ${fmt(r[3].e)}명`, `학교 평균 대비 ${((r[3].r - schoolPool) * 100 >= 0 ? '+' : '')}${((r[3].r - schoolPool) * 100).toFixed(1)}%p`, '이름을 누르면 이 학과로 바뀝니다']] });
 }
 
-let caseDept = null;
+let caseDept = null, caseAll = false;
+const CASE_SHOW = 6;   // 처음엔 6건만, 나머지는 '전체 보기'
 function renderCases() {
   const all = SIM.filter(r => r.dept === state.dept), query = $('#caseQuery'), company = $('#caseCompany'), year = $('#caseYear');
   if (caseDept !== state.dept) {   // 학과가 바뀌면 필터 목록을 새로 만든다
-    caseDept = state.dept; query.value = '';
+    caseDept = state.dept; query.value = ''; caseAll = false;
     company.innerHTML = '<option value="">전체</option>' + [...new Set(all.map(r => r.orgType).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko')).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
     year.innerHTML = '<option value="">전체</option>' + [...new Set(all.map(r => r.year))].sort((a, b) => b - a).map(v => `<option value="${esc(v)}">${esc(v)}년</option>`).join('');
   }
   const terms = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const rows = all.filter(r => (!company.value || r.orgType === company.value) && (!year.value || String(r.year) === year.value) && terms.every(t => Object.values(r).map(v => String(v ?? '')).join(' ').toLowerCase().includes(t)));
   const filtered = query.value.trim() || company.value || year.value;
-  $('#caseCount').innerHTML = `전체 <strong>${all.length}명</strong> 중 <strong>${rows.length}명</strong> 표시${filtered ? ' · 검색·필터 적용 중' : ''}`;
+  const shown = caseAll ? rows : rows.slice(0, CASE_SHOW);
+  $('#caseCount').innerHTML = `전체 <strong>${all.length}건</strong> 중 <strong>${rows.length}건</strong>${shown.length < rows.length ? ` (지금 ${shown.length}건 보임)` : ''}${filtered ? ' · 검색·필터 적용 중' : ''}`;
   $('#caseReset').disabled = !filtered;
   const value = v => v == null || v === '' ? '미기재' : esc(v);
-  $('#caseCards').innerHTML = rows.map(r => `<article class="case"><div class="case-meta"><span>${esc(r.year)}년 졸업</span><span>·</span><span>가상 사례</span></div><div class="case-head"><h3>${value(r.job)}</h3>${star(caseFav(r))}</div><div class="case-meta"><span class="chip info">${value(r.orgType)}</span><span>${value(r.status)}</span></div><div class="case-specs"><div><span>학점 (4.5 만점)</span><b>${r.gpa == null ? '미기재' : esc(Number(r.gpa).toFixed(2))}</b></div><div><span>TOEIC</span><b>${value(r.toeic)}${typeof r.toeic === 'number' ? '점' : ''}</b></div></div><dl class="case-creds"><dt>자격증·면허</dt><dd>${value(r.certs)}</dd><dt>기타 어학</dt><dd>${value(r.lang)}</dd></dl><div class="case-activity"><h4>주요 활동</h4><strong>${value(r.activity)}</strong><p>${value(r.detail)}</p></div><div class="case-result"><span>성과·수상</span>${value(r.result)}</div></article>`).join('')
-    || '<p class="case-empty">조건에 맞는 가상 사례가 없습니다. 검색어를 바꾸거나 [초기화]를 눌러 보세요.</p>';
+  $('#caseCards').innerHTML = shown.map(r => `<article class="case"><div class="case-meta"><span>${esc(r.year)}년 졸업</span><span>·</span><span>가상 사례</span></div><div class="case-head"><h3>${value(r.job)}</h3>${star(caseFav(r))}</div><div class="case-meta"><span class="chip info">${value(r.orgType)}</span><span>${value(r.status)}</span></div><div class="case-specs"><div><span>학점 (4.5 만점)</span><b>${r.gpa == null ? '미기재' : esc(Number(r.gpa).toFixed(2))}</b></div><div><span>TOEIC</span><b>${value(r.toeic)}${typeof r.toeic === 'number' ? '점' : ''}</b></div></div><dl class="case-creds"><dt>자격증·면허</dt><dd>${value(r.certs)}</dd><dt>기타 어학</dt><dd>${value(r.lang)}</dd></dl><div class="case-activity"><h4>주요 활동</h4><strong>${value(r.activity)}</strong><p>${value(r.detail)}</p></div><div class="case-result"><span>성과·수상</span>${value(r.result)}</div></article>`).join('')
+    || '<p class="case-empty">조건에 맞는 가상 예시가 없습니다. 검색어를 바꾸거나 [초기화]를 눌러 보세요.</p>';
+  const more = $('#caseMore');
+  more.hidden = rows.length <= CASE_SHOW;
+  more.textContent = caseAll ? '접기' : `전체 ${rows.length}건 보기`;
 }
 
 function renderPaths() {
@@ -1250,10 +1255,12 @@ function bindEvents() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip() });
   // 스크롤: 키보드로 고른 막대면 상세 수치가 따라가고, 마우스로 띄운 것은 닫는다 (다음 마우스 움직임에 다시 뜬다)
   window.addEventListener('scroll', () => { const f = document.activeElement; if (tipEl && !tipEl.hidden && f && f.matches('[data-tip]')) showTip(f); else hideTip() }, { passive: true });
-  $('#caseQuery').oninput = renderCases;
-  $('#caseCompany').onchange = renderCases;
-  $('#caseYear').onchange = renderCases;
-  $('#caseReset').onclick = () => { $('#caseQuery').value = ''; $('#caseCompany').value = ''; $('#caseYear').value = ''; renderCases(); $('#caseQuery').focus() };
+  const caseFilter = () => { caseAll = false; renderCases() };   // 조건을 바꾸면 다시 6건부터
+  $('#caseQuery').oninput = caseFilter;
+  $('#caseCompany').onchange = caseFilter;
+  $('#caseYear').onchange = caseFilter;
+  $('#caseReset').onclick = () => { $('#caseQuery').value = ''; $('#caseCompany').value = ''; $('#caseYear').value = ''; caseFilter(); $('#caseQuery').focus() };
+  $('#caseMore').onclick = () => { caseAll = !caseAll; renderCases(); if (!caseAll) $('#casePanel').scrollIntoView({ block: 'start' }) };   // 접으면 칸 위로
   $('#homeGo').onclick = () => { setDept($('#homeDept').value); location.hash = 'dept' };
   $('#recommend').onclick = recommend;
   ['#jobsType', '#jobsArea', '#jobsSort', '#jobsGroup'].forEach(id => $(id).onchange = () => { jobBoard.all = false; drawJobs(); linksContext() });
