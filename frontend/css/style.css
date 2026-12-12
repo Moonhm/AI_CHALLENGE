@@ -282,6 +282,9 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .saved-row small{font-size:13px;color:var(--muted);display:block}
 .saved-empty{padding:12px 0;color:var(--muted);font-size:14px}
 .recommend-job{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+.rec-jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 18px}   /* 관심사 추천 직무 6개: 넓으면 2~3열 */
+.recommend-job .job-hit{font-size:12px;color:var(--accent);background:var(--accent-soft);padding:1px 6px;border-radius:3px}
+@media (max-width:560px){.rec-jobs{grid-template-columns:1fr 1fr;gap:0 8px}.recommend-job{flex-wrap:nowrap;gap:2px;align-items:flex-start}.recommend-job>span{padding-top:10px;line-height:1.35}.recommend-job .job-hit{display:inline-block;margin-top:3px}}
 .case-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .case-head h3{min-width:0}
 /* 칸으로 바로 갈 때 머리글(--header-h, app.js 가 잰다)과 따라오는 카테고리 메뉴에 가리지 않게 */

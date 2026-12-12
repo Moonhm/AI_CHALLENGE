@@ -436,6 +436,24 @@ function renderSpec() {
     ['현장실습 경험', s.internPct + '%', `해외연수 ${s.abroadPct}%`]]);
 }
 
+// 관심사 추천에서 분야마다 보여줄 직무 (최대 REC_JOBS 개). 순서: 입력 낱말(또는 아래 이어 주는 말)이 이름에 든 직무
+// → 대표 직무(hints) → 이 분야 가상 예시에 나온 직무(caseJobs, 많이 나온 순, 끝 낱말이 겹치지 않게 골고루). 순서만 정할 뿐 적합성 판단은 아니다
+const REC_JOBS = 6;
+const NAME_STEMS = {   // 관심사 낱말이 직무 이름에 그대로 없을 때 이어 주는 말 (예: 그림 → 디자이너)
+  그림: ['디자인', '디자이너', '일러스트'], 미술: ['미술', '디자인', '디자이너', '일러스트'], 요리: ['식음료', '조리', '급식', '영양'], 음식: ['식음료', '급식', '영양'],
+  외국어: ['해외', '글로벌', '번역', '현지화', '국제'], 영어: ['영어', '해외', '글로벌'], 일본어: ['일본'], 중국어: ['중국'], 여행: ['여행', '관광'],
+  숫자: ['분석', '회계', '재무', '통계'], 수학: ['분석', '통계', '데이터'], 코딩: ['개발'], 프로그래밍: ['개발'], 컴퓨터: ['개발', '시스템'],
+  운동: ['운동', '체육', '트레이너'], 스포츠: ['스포츠', '운동', '체육', '트레이너'], 상담: ['상담', '복지'], 사람: ['복지', '고객', '상담', '교육'], 음악: ['음악', '국악', '반주', '보컬'],
+};
+function recJobs(g, words) {
+  const freq = SIM.reduce((a, r) => (CASE_GROUP[r.job] === g.id && (a[r.job] = (a[r.job] || 0) + 1), a), {});
+  const cases = [...(g.caseJobs || [])].sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
+  const tail = n => n.split(/[\s·]+/).pop(), seen = new Set(g.hints.map(tail));
+  const spread = [...cases.filter(n => !seen.has(tail(n)) && seen.add(tail(n))), ...cases];   // 끝 낱말(디자이너·콘텐츠 …)이 다른 것부터
+  const pool = [...new Set([...g.hints, ...spread])];
+  const related = n => words.filter(w => w.length > 1 && [w, ...(NAME_STEMS[w] || [])].some(t => hasWord(n, t)));
+  return [...new Set([...pool.filter(n => related(n).length), ...pool])].slice(0, REC_JOBS).map(n => ({ n, w: related(n) }));
+}
 function recommend() {
   const q = $('#interest').value.trim(); const el = $('#recommendations');
   const err = $('#interestError');
@@ -450,8 +468,9 @@ function recommend() {
   const all = hits.flatMap(x => x.hit);
   const ranked = hits.map(({ g, hit }) => ({ g, hit: hit.filter(k => !all.some(o => o !== k && squash(o).includes(squash(k)))) }))
     .filter(x => x.hit.length).sort((a, b) => b.hit.length - a.hit.length).slice(0, 3);
+  const raw = Object.fromEntries(hits.map(({ g, hit }) => [g.id, hit]));
   if (!ranked.length) { el.innerHTML = '<p class="note">관련 키워드를 찾지 못했습니다. 좋아하는 활동이나 과목, 해 보고 싶은 일을 적어 주세요. 예: 게임, 그림, 여행, 요리, 숫자, 운동, 외국어, 남을 돕는 일.</p>'; return }
-  el.innerHTML = ranked.map(({ g, hit }) => `<div class="rec"><h3>${esc(g.name)}</h3><div>${g.hints.map(n => `<div class="recommend-job">${star(recFav(n, g.id))}<span>${esc(n)}</span></div>`).join('')}</div><p class="note">입력에서 발견한 관심사: ${esc(hit.join(', '))} · 직무 적합성을 검증한 결과는 아닙니다.</p><button type="button" class="btn solid" data-rec="${g.id}">이 분야 준비 로드맵 보기${icon('arrow-down')}</button></div>`).join('');
+  el.innerHTML = ranked.map(({ g, hit }) => `<div class="rec"><h3>${esc(g.name)}</h3><div class="rec-jobs">${recJobs(g, raw[g.id]).map(({ n, w }) => `<div class="recommend-job">${star(recFav(n, g.id))}<span>${esc(n)}${w.length ? ` <small class="job-hit">'${esc(w.join("', '"))}' 관련</small>` : ''}</span></div>`).join('')}</div><p class="note">입력에서 발견한 관심사: ${esc(hit.join(', '))} · 직무 이름은 이 분야 대표 직무와 가상 예시에 나온 직무이며, 직무 적합성을 검증한 결과는 아닙니다.</p><button type="button" class="btn solid" data-rec="${g.id}">이 분야 준비 로드맵 보기${icon('arrow-down')}</button></div>`).join('');
   el.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => { state.group = b.dataset.rec; store.set('group', state.group); renderGuide(); scrollToTarget('#roadmapPanel') });
 }
 
@@ -1122,7 +1141,7 @@ const SPEC_KEY = 'sunbae-eodiga.spec.v1';
 let spec = (() => { try { return JSON.parse(localStorage.getItem(SPEC_KEY) || '{}') || {} } catch (e) { return {} } })();
 const certList = r => !r.certs || r.certs === '없음' ? [] : String(r.certs).split(',').map(c => c.trim()).filter(Boolean);
 // 나의 취업 준비 현황 (직무 가이드 ④, 옛 '내 스펙 진단'): 내 학점·토익·자격증을 고른 분야의 가상 예시와 나란히 놓는다.
-// 순위(상위 N%)처럼 경쟁력을 매기지 않고, 가상 예시의 중앙값과 많이 보유한 자격증만 참고로 보여준다
+// 학점·토익은 이 분야 가상 예시 중 상위 몇 %인지(가상 예시 안의 위치, 실제 경쟁력 아님)와 중앙값, 자격증은 예시에서 많이 보유한 것 중 몇 개인지 보여준다
 function renderSpecCheck() {
   const g = GROUPS.find(x => x.id === state.group) || GROUPS[0];
   const R = SIM.filter(r => CASE_GROUP[r.job] === g.id), n = R.length;
@@ -1139,12 +1158,15 @@ function renderSpecCheck() {
   check('#specToeic', String(spec.toeic || '').trim() !== '' && !okToeic, '토익은 10~990 사이 점수로 적어 주세요. 점수가 없으면 비워 두세요.');
   const have = top.filter(([c]) => mineCerts.has(c)), miss = top.filter(([c]) => !mineCerts.has(c));
   const mg = median(gpas), mt = median(toeics);
-  const vs = (mine, med, digits, unit = '') => { const d = mine - med; return Math.abs(d) < 1e-9 ? '중앙값과 같음' : `중앙값보다 ${Math.abs(d).toFixed(digits)}${unit} ${d > 0 ? '높음' : '낮음'}` };
+  // 상위 %: 이 분야 가상 예시 중 내 값보다 높은 예시 비율 (같은 값은 절반만 센다). 가상 예시 안의 위치일 뿐이다
+  const topShare = (vals, mine) => { const hi = vals.filter(v => v > mine).length, eq = vals.filter(v => v === mine).length; return Math.max(1, Math.round((hi + eq / 2) / vals.length * 100)) };
+  const rank = (vals, mine, label) => `${label} ${vals.length}건 중${mine > Math.max(...vals) ? ' 가장 높음' : mine < Math.min(...vals) ? ' 가장 낮음' : ''}`;
   $('#specResult').innerHTML = '<div class="kpis spec-kpis" id="specCheckKpis"></div>';
   kpis($('#specCheckKpis'), [
-    okGpa ? ['내 학점', gpa.toFixed(2), `가상 예시 중앙값 ${mg.toFixed(2)} · ${vs(gpa, mg, 2)}`] : ['내 학점', '—', '학점을 넣으면 가상 예시와 나란히 보여드려요'],
-    okToeic ? ['내 토익', `${toeic}점`, toeics.length ? `점수가 있는 가상 예시 중앙값 ${mt}점 · ${vs(toeic, mt, 0, '점')}` : '이 분야 예시에는 토익 점수가 없습니다']
-      : ['내 토익', '—', toeics.length ? `가상 예시의 ${Math.round(toeics.length / n * 100)}%가 점수 보유 · 중앙값 ${mt}점` : '이 분야 예시에는 토익 점수가 없습니다'],
+    okGpa && gpas.length ? [`내 학점 ${gpa.toFixed(2)}`, `상위 <span class="hl">${topShare(gpas, gpa)}%</span>`, `${rank(gpas, gpa, '이 분야 가상 예시')} · 중앙값 ${mg.toFixed(2)}`]
+      : ['내 학점', '—', '학점을 넣으면 이 분야 가상 예시 중 상위 몇 %인지 보여드려요'],
+    okToeic && toeics.length ? [`내 토익 ${toeic}점`, `상위 <span class="hl">${topShare(toeics, toeic)}%</span>`, `${rank(toeics, toeic, '점수가 있는 가상 예시')} · 중앙값 ${mt}점`]
+      : ['내 토익', '—', !toeics.length ? '이 분야 예시에는 토익 점수가 없습니다' : `토익을 넣으면 상위 몇 %인지 보여드려요 · 가상 예시의 ${Math.round(toeics.length / n * 100)}%가 점수 보유, 중앙값 ${mt}점`],
     ['많이 보유한 자격증 중 내가 가진 것', `${have.length} / ${top.length}개`, '가상 예시에서 많이 보유한 자격증 기준'],
   ]);
   const tips = [];
@@ -1152,7 +1174,7 @@ function renderSpecCheck() {
   if (!okToeic && toeics.length / n >= .5) tips.push(`이 분야 가상 예시의 ${Math.round(toeics.length / n * 100)}%가 토익 점수를 가지고 있습니다 (중앙값 <b>${mt}점</b>).`);
   tips.push('준비 로드맵의 활동·포트폴리오 예시와 실제 채용공고의 응시자격도 함께 확인해 보세요.');
   $('#specResult').insertAdjacentHTML('beforeend', `<ul class="spec-tips">${tips.map(t => `<li>${t}</li>`).join('')}</ul>`);
-  $('#specResult').insertAdjacentHTML('beforeend', '<p class="note">시연용 가상 졸업생 예시와 나란히 놓은 참고 값입니다. 실제 채용 기준이나 개인의 취업 가능성을 뜻하지 않습니다.</p>');
+  $('#specResult').insertAdjacentHTML('beforeend', '<p class="note">상위 %는 시연용 가상 졸업생 예시 안에서의 위치입니다. 실제 지원자 중 순위나 채용 기준, 개인의 취업 가능성을 뜻하지 않습니다.</p>');
 }
 function saveSpec() {
   spec = { ...spec, gpa: $('#specGpa').value, toeic: $('#specToeic').value, other: $('#specOther').value };
