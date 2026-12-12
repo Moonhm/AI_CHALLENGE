@@ -1166,7 +1166,7 @@ function renderSpecCheck() {
   $('#specGroupName').textContent = g.name;
   if (!n) { $('#specCerts').innerHTML = ''; $('#specResult').innerHTML = '<p class="status-box">이 분야로 연결된 가상 예시가 없습니다.</p>'; return }
   const top = countTop(R.flatMap(certList), 6), mineCerts = new Set([...(spec.certs || []), ...String(spec.other || '').split(',').map(c => c.trim()).filter(Boolean)]);
-  $('#specCerts').innerHTML = top.map(([c, k]) => `<button type="button" data-spec-cert="${esc(c)}" aria-pressed="${mineCerts.has(c)}">${icon('check')}${esc(c)} <small>예시 ${Math.round(k / n * 100)}%</small></button>`).join('');
+  $('#specCerts').innerHTML = top.map(([c, k]) => `<button type="button" data-spec-cert="${esc(c)}" aria-pressed="${mineCerts.has(c)}">${icon('check')}${esc(c)}</button>`).join('');
   const gpas = R.map(r => r.gpa).filter(v => typeof v === 'number'), toeics = R.map(r => r.toeic).filter(v => typeof v === 'number');
   const gpa = parseFloat(spec.gpa), toeic = parseInt(spec.toeic, 10);
   const okGpa = isFinite(gpa) && gpa > 0 && gpa <= 4.5, okToeic = isFinite(toeic) && toeic >= 10 && toeic <= 990;
@@ -1184,12 +1184,12 @@ function renderSpecCheck() {
     okGpa && gpas.length ? [`내 학점 ${gpa.toFixed(2)}`, `상위 <span class="hl">${topShare(gpas, gpa)}%</span>`, `${rank(gpas, gpa, '이 분야 가상 예시')} · 중앙값 ${mg.toFixed(2)}`]
       : ['내 학점', '—', '학점을 넣으면 이 분야 가상 예시 중 상위 몇 %인지 보여드려요'],
     okToeic && toeics.length ? [`내 토익 ${toeic}점`, `상위 <span class="hl">${topShare(toeics, toeic)}%</span>`, `${rank(toeics, toeic, '점수가 있는 가상 예시')} · 중앙값 ${mt}점`]
-      : ['내 토익', '—', !toeics.length ? '이 분야 예시에는 토익 점수가 없습니다' : `토익을 넣으면 상위 몇 %인지 보여드려요 · 가상 예시의 ${Math.round(toeics.length / n * 100)}%가 점수 보유, 중앙값 ${mt}점`],
+      : ['내 토익', '—', !toeics.length ? '이 분야 예시에는 토익 점수가 없습니다' : `토익을 넣으면 상위 몇 %인지 보여드려요 · 가상 예시 중앙값 ${mt}점`],
     ['많이 보유한 자격증 중 내가 가진 것', `${have.length} / ${top.length}개`, '가상 예시에서 많이 보유한 자격증 기준'],
   ]);
   const tips = [];
-  if (miss.length) tips.push(`가상 예시에서 많이 보유한 자격증 중 아직 체크하지 않은 것: ${miss.slice(0, 2).map(([c, k]) => `<b>${esc(c)}</b> (예시의 ${Math.round(k / n * 100)}%)`).join(', ')}`);
-  if (!okToeic && toeics.length / n >= .5) tips.push(`이 분야 가상 예시의 ${Math.round(toeics.length / n * 100)}%가 토익 점수를 가지고 있습니다 (중앙값 <b>${mt}점</b>).`);
+  if (miss.length) tips.push(`가상 예시에서 많이 보유한 자격증 중 아직 체크하지 않은 것: ${miss.slice(0, 2).map(([c]) => `<b>${esc(c)}</b>`).join(', ')}`);
+  if (!okToeic && toeics.length / n >= .5) tips.push(`이 분야 가상 예시는 토익 점수가 있는 경우가 많습니다 (중앙값 <b>${mt}점</b>).`);
   tips.push('준비 로드맵의 활동·포트폴리오 예시와 실제 채용공고의 응시자격도 함께 확인해 보세요.');
   $('#specResult').insertAdjacentHTML('beforeend', `<ul class="spec-tips">${tips.map(t => `<li>${t}</li>`).join('')}</ul>`);
   $('#specResult').insertAdjacentHTML('beforeend', '<p class="note">상위 %는 시연용 가상 졸업생 예시 안에서의 위치입니다. 실제 지원자 중 순위나 채용 기준, 개인의 취업 가능성을 뜻하지 않습니다.</p>');
