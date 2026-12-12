@@ -28,16 +28,18 @@
   --s5:#d3d9df;
   --radius:6px;
   --radius-sm:4px;
-  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",sans-serif;
+  --font:"BM DoHyeon","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",sans-serif;
   --mono:var(--font);
   color-scheme:light;
 }
 
 /* 2. 기본 */
+/* 글꼴: 배민 도현체 원본. 구글 폰트의 "Do Hyeon"은 같은 모양이지만 글자가 0.8배로 작아서 디자인 시안과 크기가 맞지 않는다 */
+@font-face{font-family:"BM DoHyeon";src:url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/BMDOHYEON.woff") format("woff");font-weight:normal;font-style:normal;font-display:swap}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.6;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.6;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%;font-synthesis:none}   /* 도현체는 굵기가 하나뿐: 가짜 굵은 글씨를 만들지 않는다 */
 img,svg{max-width:100%}
 a{color:var(--accent)}
 .wrap{max-width:1200px;margin:0 auto;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
@@ -517,3 +519,10 @@ button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 
   .page-steps button{flex:none}
   .group-next .text-button{min-height:40px}
 }
+
+/* 17. 도현체는 글자 폭이 넓어 좁은 폰(420px 이하)에서 탭 5개가 넘친다. 여백을 줄이고 남는 폭을 탭 사이에 고르게 나눈다 */
+@media(max-width:420px){
+  nav{justify-content:space-between}
+  nav a,nav a:first-child{padding-inline:6px}
+}
+@media(max-width:380px){nav a,nav a:first-child{font-size:13px;padding-inline:3px}}
