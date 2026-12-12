@@ -395,13 +395,16 @@ const LIVE_ROW = {
     + `<p>${[x.type, x.capacity ? `정원 ${x.capacity}명` : '', x.score ? `만족도 ${x.score}점` : ''].filter(Boolean).map(esc).join(' · ')}</p></div></article>`,
 };
 const LIVE_EMPTY = { programs: '곧 열리는 프로그램이 없습니다. 다른 지역이나 고용센터를 골라 보세요.', training: '조건에 맞는 과정이 없습니다. 검색어나 지역을 바꿔 보세요.' };
-function setWork24Mode(mode, updated) {   // 제목 옆 '고용24 실시간 반영 중'. 미리 받은 자료면 마우스를 올렸을 때 받은 시각을 알려준다
+// 제목 옆 출처 표시. 실시간이면 '… 실시간 반영 중'(깜박이는 점), 미리 받아 둔 자료면 '… · 12월 12일 기준'
+const sourceChip = (sel, name, mode, updated) => document.querySelectorAll(sel).forEach(c => {
+  const live = mode === 'live';
+  c.classList.toggle('on', live);
+  c.textContent = live ? `${name} 실시간 반영 중` : `${name} · ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 기준`;
+  c.title = live ? '' : `${name} 자료를 ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 ${updated.slice(11, 16)}에 받아 둔 것입니다 (실시간 연결이 안 될 때 보여줌)`;
+});
+function setWork24Mode(mode, updated) {
   work24Mode = mode;
-  document.querySelectorAll('[data-w24-chip]').forEach(c => {
-    c.classList.toggle('on', mode === 'live');
-    c.textContent = '고용24 실시간 반영 중';
-    c.title = mode === 'live' ? '' : `고용24 자료 ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 ${updated.slice(11, 16)} 기준`;
-  });
+  sourceChip('[data-w24-chip]', '고용24', mode, updated);
 }
 async function fetchWork24(kind, params) {
   if (work24Mode !== 'snapshot') {
@@ -624,12 +627,7 @@ async function fetchCareer() {
     .filter(x => !x.deadline || x.deadline >= today);   // 미리 받은 자료는 시간이 지나면 마감된 공고가 섞이므로
   return { items, mode: live ? 'live' : 'snapshot', updated: (live || s).updated };
 }
-function setCareerMode(mode, updated) {   // 고용24 표시와 같은 방식: 실시간이면 노란 점, 아니면 마우스를 올렸을 때 받은 시각
-  document.querySelectorAll('[data-career-chip]').forEach(c => {
-    c.classList.toggle('on', mode === 'live');
-    c.title = mode === 'live' ? '' : `수원대 진로취업 포털 자료 ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 ${updated.slice(11, 16)} 기준`;
-  });
-}
+const setCareerMode = (mode, updated) => sourceChip('[data-career-chip]', '진로취업 포털', mode, updated);
 async function loadJobs() {
   $('#jobsList').innerHTML = '<p class="note">수원대 진로취업 포털에서 불러오는 중… (학교 서버가 느려 10초쯤 걸릴 수 있습니다)</p>';
   let got;

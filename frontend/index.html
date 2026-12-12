@@ -5,7 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="수원대학교 졸업생의 취업 현황과 직무별 준비 정보를 학과별로 살펴보는 사이트">
 <title>선배 어디가 | 수원대학교 취업정보</title>
-<link rel="icon" href="data:,">
+<!-- 탭 아이콘·홈 화면 아이콘, 카카오톡 등으로 링크를 보낼 때 뜨는 미리보기 (이미지는 img/, 만드는 법은 README '로고') -->
+<link rel="icon" href="img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="선배 어디가">
+<meta property="og:title" content="선배 어디가 | 수원대학교 취업정보">
+<meta property="og:description" content="수원대 선배들의 진로와 학과별 취업 현황, 직무별 준비 로드맵, 수원대 채용공고와 취업 프로그램을 한곳에서">
+<meta property="og:url" content="https://aichallenge-orcin.vercel.app/">
+<meta property="og:image" content="https://aichallenge-orcin.vercel.app/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <!-- 주소가 /<아이디> 처럼 / 없이 끝나면 아래 상대 경로(css/, js/, data/)가 깨지므로 / 를 붙인다 -->
 <script>if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
 <!-- 글꼴: 배달의민족 도현체 원본(BM DoHyeon). 파일은 css/style.css 의 @font-face 에서 불러온다 -->
@@ -59,7 +71,7 @@
       <a href="#paths" class="panel linkcard"><h2>진출 지도</h2><p>직무, 산업, 기업 유형별 취업 현황</p><span class="go">자세히 보기 →</span></a>
       <a href="#dept" class="panel linkcard"><h2>학과 현황</h2><p>학과별 취업률과 취업 준비 사례</p><span class="go">자세히 보기 →</span></a>
       <a href="#guide" class="panel linkcard"><h2>직무 가이드</h2><p>관심사에 맞는 직무와 준비 방법</p><span class="go">자세히 보기 →</span></a>
-      <a href="#links" class="panel linkcard"><h2>채용·취업지원</h2><p>국가 취업 프로그램 및 채용 정보</p><span class="go">자세히 보기 →</span></a>
+      <a href="#links" class="panel linkcard"><h2>채용·취업지원</h2><p>수원대 채용공고와 고용센터·훈련 프로그램</p><span class="go">자세히 보기 →</span></a>
     </div>
   </div>
   <div class="panel saved-home">
@@ -69,15 +81,17 @@
   <section class="view sources">
     <div>
       <h2>자료 출처 및 이용 안내</h2>
-      <p class="lede">학과 현황 및 진출 지도 통계는 학교에서 받은 「취업현황자료_22.2월~24.2월졸업생(3개년)」에서 가져왔습니다.</p>
+      <p class="lede">학과 현황 및 진출 지도 통계는 학교에서 받은 「취업현황자료_22.2월~24.2월졸업생(3개년)」에서 가져왔습니다. 채용·취업지원 화면은 고용24와 수원대 진로취업 포털의 공개 자료를 불러옵니다.</p>
     </div>
     <div class="panel tbl">
       <table>
-        <thead><tr><th>화면</th><th>사용한 시트</th><th>단위</th><th>기준</th></tr></thead>
+        <thead><tr><th>화면</th><th>사용한 자료</th><th>단위</th><th>기준</th></tr></thead>
         <tbody>
           <tr><td>학과 현황</td><td>23~25(최근3개년)</td><td>학과별</td><td>2023·2024·2025 공시 (21.8/22.2 ~ 23.8/24.2 졸업), 건강보험·국세 DB 연계, 각 전년 12/31 기준</td></tr>
           <tr><td>진출 지도</td><td>기업정보, 직무정보, 취업현황요약</td><td>학교 전체</td><td>조사연도 2022~2024, 분석 대상자 <span data-stat="pathTotal">2,805</span>명</td></tr>
-          <tr><td>직무 가이드</td><td>직무정보, 자격정보, 취업현황요약</td><td>학교 전체</td><td>직무 분야 묶음과 자격증 연결은 팀이 정한 예시 규칙</td></tr>
+          <tr><td>직무 가이드</td><td>직무정보, 자격정보, 취업현황요약 시트 · 가상 졸업생 사례</td><td>학교 전체</td><td>직무 분야 묶음과 자격증 연결은 팀이 정한 규칙. 준비 로드맵은 가상 사례(시연용)를 분야별로 모은 숫자</td></tr>
+          <tr><td>채용·취업지원</td><td>고용24 Open API (고용센터 취업특강·프로그램, 국민내일배움카드 훈련과정)</td><td>전국·지역별</td><td>실시간, 연결이 안 되면 미리 받아 둔 자료 (제목 옆에 받은 날 표시)</td></tr>
+          <tr><td>채용·취업지원</td><td>수원대 진로취업 포털 학교제공채용정보 (로그인 없이 보이는 화면)</td><td>학교</td><td>마감 전 공고 목록은 실시간, 직무·업종 등 상세는 미리 받아 둔 자료</td></tr>
         </tbody>
       </table>
     </div>
@@ -95,8 +109,7 @@
         <h2>다음에 필요한 자료</h2>
         <ul style="margin:0;padding-left:18px;display:grid;gap:8px;font-size:14px">
           <li><b>학과 또는 단과대학 조건으로 다시 뽑은 기업·직무·자격 시트.</b> 확보하면 학과 현황의 빈 영역이 채워집니다.</li>
-          <li>교내 취업지원 프로그램 목록 (대상 학년, 신청 경로)</li>
-          <li>커리어넷 졸업생 멘토링 연결 방식과 공개 범위</li>
+          <li>진로취업 포털 취업성공수기·선배 멘토링의 공개 범위 (지금은 학생 로그인이 필요해 링크만 연결)</li>
           <li>재학생 설문 결과 (기능 우선순위 검증)</li>
         </ul>
         <p style="margin:14px 0 0"><a class="btn" href="https://www.suwon.ac.kr/index.html?menuno=816" target="_blank" rel="noopener">수원대 취업지원과 안내</a></p>
@@ -225,7 +238,7 @@
   <div><h1>채용·취업지원</h1><p class="lede">국가 취업지원 프로그램과 채용 공고를 한곳에서 확인하세요.</p></div>
   <!-- 관심 직무 맞춤 정부 지원 과정: 즐겨찾기한 직무 → 직무 분야 → NCS 코드 → 고용24 훈련과정 점수 순 (app.js renderRecs) -->
   <div class="panel rec-panel" id="recPanel" tabindex="-1">
-    <div class="headrow"><h2>내 관심 직무 맞춤 정부 지원 과정</h2><span class="chip w24" data-w24-chip>고용24 실시간 반영 중</span></div>
+    <div class="headrow"><h2>내 관심 직무 맞춤 정부 지원 과정</h2><span class="chip w24" data-w24-chip>고용24</span></div>
     <p class="note">즐겨찾기한 직무와 관련된 국민내일배움카드 훈련과정을 수원·경기에서 두 달 안에 시작하는 것 중에서 골랐습니다.</p>
     <div id="recList" aria-live="polite"></div>
     <details class="rec-how"><summary>어떻게 골랐나요?</summary>
@@ -241,7 +254,7 @@
        안 되면 미리 받아 둔 data/work24.json 을 보여준다 (README 'API 연결') -->
   <div class="panel">
     <div class="headrow"><h2>고용센터 취업특강·프로그램</h2>
-      <div class="head-side"><span class="chip w24" data-w24-chip>고용24 실시간 반영 중</span>
+      <div class="head-side"><span class="chip w24" data-w24-chip>고용24</span>
         <button type="button" class="btn cal-toggle" id="programsView" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 6.5h13M5 1v3M11 1v3" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><span>달력으로 보기</span></button></div></div>
     <p class="note">고용센터에서 곧 열리는 취업특강과 집단상담입니다. 중장년 대상 과정은 뺐습니다. 참여 신청은 해당 고용센터에 문의하세요.</p>
     <div class="live-tools two">
@@ -261,7 +274,7 @@
     <button class="more" id="programsMore" type="button" hidden></button>
   </div>
   <div class="panel">
-    <div class="headrow"><h2>국민내일배움카드 훈련과정</h2><span class="chip w24" data-w24-chip>고용24 실시간 반영 중</span></div>
+    <div class="headrow"><h2>국민내일배움카드 훈련과정</h2><span class="chip w24" data-w24-chip>고용24</span></div>
     <p class="note">앞으로 두 달 안에 시작하는 과정을 시작일 순으로 보여줍니다. 비용과 신청 방법은 과정 이름을 눌러 고용24에서 확인하세요.</p>
     <form class="live-tools" id="trainingForm">
       <div><label class="lbl" for="trainingArea1">시·도</label><select id="trainingArea1"></select></div>
@@ -277,7 +290,7 @@
   <!-- 수원대 채용정보: 수원대 진로취업 포털 '채용정보 > 학교제공채용정보'의 마감 전 공고 (README '수원대 채용정보').
        목록은 서버 함수 api/career.py 가 실시간으로 읽고, 직무·업종 같은 상세는 미리 받아 둔 data/career.json 에서 붙인다 (app.js drawJobs) -->
   <div class="panel" id="jobsPanel">
-    <div class="headrow"><h2>수원대 채용정보</h2><span class="chip w24" data-career-chip>진로취업 포털 실시간 반영 중</span></div>
+    <div class="headrow"><h2>수원대 채용정보</h2><span class="chip w24" data-career-chip>수원대 진로취업 포털</span></div>
     <p class="note">수원대 진로취업 포털에 학교가 올린 채용공고 중 마감 전인 것입니다. <b>추천채용</b>은 학교가 학생을 기업에 추천해 주는 공고이며, 지원 방법은 공고 원문에 있습니다. 직무 이름을 누르면 원문이 열립니다.</p>
     <div class="live-tools jobs-tools">
       <div><label class="lbl" for="jobsType">고용형태</label><select id="jobsType"><option value="">전체</option></select></div>
