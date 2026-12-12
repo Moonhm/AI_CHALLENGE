@@ -303,6 +303,7 @@ function renderRoadmap(g, d) {
     ['지원', '4학년', [
       award.length ? `공모전·경진대회 수상·본선 진출 선배 ${share(award.length)}. 활동 결과물을 포트폴리오로 정리` : '활동 결과물(보고서·발표 자료)을 포트폴리오로 정리',
       ...examples.map(r => `선배 활동 예: ‘${esc(String(r.detail).split(':')[0])}’ (${esc(r.activity)}) → ${esc(r.job)}`),
+      `<a href="https://career.suwon.ac.kr/Career/Alumni/Alumni.aspx" target="_blank" rel="noopener">진로취업 포털 선배 멘토링</a>으로 이 분야 선배에게 직접 물어보기 (학생 로그인 필요)`,
       '<a href="#links">채용·취업지원</a>에서 수원대 채용정보·추천채용 확인',
       '<a href="https://www.suwon.ac.kr/index.html?menuno=816" target="_blank" rel="noopener">취업지원과 상담 안내</a>']],
   ];
