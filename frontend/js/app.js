@@ -25,6 +25,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (x, d = 1) => x == null || !isFinite(x) ? '—' : (x * 100).toFixed(d) + '%';
 const fmt = n => n.toLocaleString('ko-KR');
+// 낱말이 글에 있는지. 띄어쓰기는 무시하고 (인공 지능 = 인공지능), 영어 낱말(AI, CAD …)은 다른 영어 낱말 속(예: mAIl)에 든 것은 세지 않는다
+const squash = s => String(s).toLowerCase().replace(/\s+/g, '');
+const hasWord = (hay, w) => /^[a-z0-9+#.\-]+$/i.test(w)
+  ? new RegExp(`(^|[^a-z0-9])${w.replace(/[.+#\-]/g, '\\$&')}($|[^a-z0-9])`, 'i').test(hay)
+  : squash(hay).includes(squash(w));
 const store = {
   get(k) { try { return localStorage.getItem(k) } catch (e) { return null } },
   set(k, v) { try { localStorage.setItem(k, v) } catch (e) { } },
@@ -283,10 +288,15 @@ function renderSpec() {
 }
 
 function recommend() {
-  const q = $('#interest').value.trim().toLowerCase(); const el = $('#recommendations');
+  const q = $('#interest').value.trim(); const el = $('#recommendations');
   if (!q) { el.innerHTML = '<p class="note">관심사를 입력해주세요.</p>'; return }
-  const ranked = GROUPS.map(g => ({ g, hit: g.keywords.filter(k => q.includes(k.toLowerCase())) })).filter(x => x.hit.length).sort((a, b) => b.hit.length - a.hit.length).slice(0, 3);
-  if (!ranked.length) { el.innerHTML = '<p class="note">관련 키워드를 찾지 못했습니다. 좋아하는 활동이나 기술을 구체적으로 입력해 주세요. 예: 데이터 분석, 디자인, 외국어.</p>'; return }
+  // 분야마다 keywords(data/job_groups.json) 중 입력에 든 낱말을 세어 많은 순으로 3개.
+  // 더 긴 낱말에 들어 있는 낱말은 세지 않는다 ('돈 관리'가 있으면 '관리'는 빼서 경영·사무가 따라 나오지 않게)
+  const hits = GROUPS.map(g => ({ g, hit: [...new Set(g.keywords.filter(k => hasWord(q, k)))] }));
+  const all = hits.flatMap(x => x.hit);
+  const ranked = hits.map(({ g, hit }) => ({ g, hit: hit.filter(k => !all.some(o => o !== k && squash(o).includes(squash(k)))) }))
+    .filter(x => x.hit.length).sort((a, b) => b.hit.length - a.hit.length).slice(0, 3);
+  if (!ranked.length) { el.innerHTML = '<p class="note">관련 키워드를 찾지 못했습니다. 좋아하는 활동이나 과목, 해 보고 싶은 일을 적어 주세요. 예: 게임, 그림, 여행, 요리, 숫자, 운동, 외국어, 남을 돕는 일.</p>'; return }
   el.innerHTML = ranked.map(({ g, hit }) => `<div class="rec"><h3>${esc(g.name)}</h3><div>${g.hints.map(n => `<div class="recommend-job">${star(recFav(n, g.id))}<span>${esc(n)}</span></div>`).join('')}</div><p class="note">입력에서 발견한 관심사: ${esc(hit.join(', '))} · 직무 적합성을 검증한 결과는 아닙니다.</p><button class="btn" data-rec="${g.id}">관련 준비 로드맵 보기</button></div>`).join('');
   el.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => { state.group = b.dataset.rec; store.set('group', state.group); renderGuide(); $('#groupChips').scrollIntoView({ block: 'center' }) });
 }
@@ -482,7 +492,7 @@ const loadPrograms = () => loadLive('programs', { top: $('#programsOffice').valu
 
 /* 관심 직무 맞춤 정부 지원 과정 (채용·취업지원 화면 맨 위). 즐겨찾기한 직무마다 국민내일배움카드 훈련과정을 골라 준다.
    ① 직무 → 직무 분야 (data/job_groups.json): 추천에서 저장한 것은 그 분야, 직무 이름이 분야의 jobs 에 있으면 그 분야,
-      없으면 이름에 분야 낱말(keywords·trainKeywords·hints·분야 이름)이 가장 많이 들어 있는 분야
+      없으면 이름에 분야 낱말(jobKeywords·trainKeywords·hints·분야 이름)이 가장 많이 들어 있는 분야
    ② 분야의 NCS 직무 분류 코드(ncs)로 고용24 훈련과정을 불러온다: 수원시 + 경기, 두 달 안에 시작하는 과정
    ③ 과정 점수 = 관련도 + 가산점
       관련도: NCS 분야 일치 3점 (중분류 이하까지 맞으면 +1), 제목에 직무 이름·분야 낱말이 있으면 1개당 2점 (최대 3개)
@@ -498,7 +508,7 @@ function groupForFav(f) {
   if (exact) return exact;
   let best = null, bestN = 0;
   GROUPS.forEach(g => {
-    const n = [...g.keywords, ...(g.trainKeywords || []), ...g.hints, ...g.name.split('·')].filter(w => w.length > 1 && f.name.includes(w)).length;
+    const n = [...(g.jobKeywords || []), ...(g.trainKeywords || []), ...g.hints, ...g.name.split('·')].filter(w => w.length > 1 && f.name.includes(w)).length;
     if (n > bestN) { best = g; bestN = n }
   });
   return best;
@@ -559,7 +569,7 @@ const loadTraining = () => loadLive('training', { area1: $('#trainingArea1').val
    ② 상세(직무·업종·근무형태·지역·급여): data/career.json. backend/build_career.py 가 공고마다 한 번만 받아 둔다
       (상세 화면을 열면 학교 포털 조회수가 오르므로 실시간으로는 열지 않는다)
    ①에 ②를 공고 열쇠(key)로 붙인다. 새 공고는 ②를 다시 만들기 전까지 회사·제목·마감일만 보인다. ①이 안 되면 ②만 쓴다.
-   '내 관심 직무': 즐겨찾기 직무 → 직무 분야(groupForFav) → 직무 이름 낱말 + 분야 낱말(keywords·trainKeywords).
+   '내 관심 직무': 즐겨찾기 직무 → 직무 분야(groupForFav) → 직무 이름 낱말 + 분야 낱말(jobKeywords·trainKeywords).
    낱말이 공고의 직무 이름에 있으면 3점, 수행업무·응시자격에 있으면 1점, JOB_MATCH_MIN 점 이상을 점수 순으로.
    공고 4개 중 1개 넘게 나오는 흔한 낱말(예: 관리)은 직무 이름에 있을 때만 센다. */
 const JOBS_SHOW = 8, JOB_MATCH_MIN = 4;
@@ -607,13 +617,10 @@ async function loadJobs() {
   $('#jobsArea').innerHTML = opts([['', '전체'], ...count(x => x.area ? [x.area.split(' ')[0]] : []).map(([k, n]) => [k, `${k} (${n})`])], '');
   drawJobs();
 }
-// 낱말이 글에 있는지. 영어 낱말(AI, CAD …)은 다른 낱말 속(예: mAIl)에 든 것은 세지 않는다
-const hasWord = (hay, w) => /^[a-z0-9+#.]+$/i.test(w)
-  ? new RegExp(`(^|[^a-z0-9])${w.replace(/[.+#]/g, '\\$&')}($|[^a-z0-9])`, 'i').test(hay) : hay.includes(w.toLowerCase());
 function jobMatcher(items) {
   const plans = saved.map(f => {
     const g = groupForFav(f);
-    return { f, words: [...new Set([...nameWords(f.name).filter(w => !JOB_STOP.has(w)), ...(g ? [...g.keywords, ...(g.trainKeywords || [])] : [])])].filter(w => w.length >= 2) };
+    return { f, words: [...new Set([...nameWords(f.name).filter(w => !JOB_STOP.has(w)), ...(g ? [...(g.jobKeywords || []), ...(g.trainKeywords || [])] : [])])].filter(w => w.length >= 2) };
   });
   if (!plans.length) return () => null;
   const bodies = items.filter(x => x.text || (x.jobs || []).length).map(x => ((x.jobs || []).join(' ') + ' ' + (x.text || '')).toLowerCase());

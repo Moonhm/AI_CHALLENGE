@@ -45,7 +45,7 @@ AI_CHALLENGE/
 | 그래프·검색·즐겨찾기 동작, 외부 링크 | `frontend/js/app.js` |
 | 가상 졸업생 사례 | `data/수원대_학과별_가상졸업생_840명.xlsx` |
 | 학과별 취업률, 진출 분야, 자격증, 급여 등 통계 | `data/school_stats.json` |
-| 직무 가이드 분야, 추천 키워드 | `data/job_groups.json` |
+| 직무 가이드 분야, 관심사로 직무 찾기 낱말 | `data/job_groups.json` (관심사 추천은 `keywords`, 채용공고 맞추기는 `jobKeywords`, 훈련과정은 `trainKeywords`) |
 | 자료 검사 규칙, 미리보기 서버 | `backend/` |
 | 고용24 목록 (불러오는 조건, 지역, 빼는 과정) | `api/work24.py` (화면 모양은 `frontend/js/app.js` 의 `LIVE_ROW`) |
 | 관심 직무 맞춤 정부 지원 과정 (추천 규칙) | 분야별 NCS 코드·제목 낱말은 `data/job_groups.json` 의 `ncs`·`trainKeywords`, 점수 계산은 `frontend/js/app.js` 의 `renderRecs` |
@@ -172,7 +172,7 @@ python3 backend/build_work24.py   # .env 의 키로 고용24 를 불러 frontend
   (`vercel.json` 에서 이 함수만 최대 60초까지 기다리도록 설정).
 - 제목 옆 `진로취업 포털 실시간 반영 중` 표시는 고용24 와 같은 방식입니다 (①이면 노란 점, ②만이면 마우스를 올렸을 때 받은 시각).
 - 고르기: 전체 · 추천채용 · ★ 내 관심 직무, 고용형태, 근무 지역, 검색(회사·직무·업종·업무 내용), 정렬(마감이 가까운 순·최근 등록 순).
-- **내 관심 직무**: 즐겨찾기한 직무 → 직무 분야(`job_groups.json`) → 직무 이름 낱말 + 분야 낱말(`keywords`·`trainKeywords`).
+- **내 관심 직무**: 즐겨찾기한 직무 → 직무 분야(`job_groups.json`) → 직무 이름 낱말 + 분야 낱말(`jobKeywords`·`trainKeywords`).
   낱말이 공고의 직무 이름에 있으면 3점, 수행업무·응시자격에 있으면 1점, 4점 이상을 점수 순으로 보여주고 일치한 낱말을 카드에 적습니다.
   공고 4개 중 1개 넘게 나오는 흔한 낱말(예: 관리)은 직무 이름에 있을 때만 셉니다.
 - 포털 화면 구조가 바뀌어 목록이 안 나오면 `api/career.py` 의 `parse_list`·`parse_detail` 을 고치고 `build_career.py` 로 시험합니다.
