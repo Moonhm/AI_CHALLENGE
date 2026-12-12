@@ -67,7 +67,9 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:va
 .saved-nav{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;border:0;background:none;color:var(--fg);cursor:pointer;font:inherit;font-size:14px;font-weight:600;padding:4px 2px}
 .saved-nav .icon{color:var(--accent);width:20px;height:20px}
 .saved-nav b{font-size:12px;background:var(--sunk);min-width:24px;text-align:center;border-radius:var(--radius-sm);padding:1px 6px}
+.saved-nav{text-decoration:none}
 .saved-nav:hover{color:var(--accent)}
+.saved-nav[aria-current="page"]{color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
 nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 nav::-webkit-scrollbar{display:none}
 nav a{display:flex;align-items:center;min-height:46px;padding:0 16px;color:#46505c;text-decoration:none;font-weight:600;font-size:15px;border-bottom:3px solid transparent;white-space:nowrap}
@@ -282,7 +284,9 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .recommend-job{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
 .case-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .case-head h3{min-width:0}
-#savedPanel,#groupPanel,#roadmapPanel,#specPanel,#jobsPanel,#campusPanel,#trainingPanel,#recPanel,#postBoardPanel,#caseCards,#jobBars,#interestPanel{scroll-margin-top:130px}
+/* 칸으로 바로 갈 때 머리글(--header-h, app.js 가 잰다)과 따라오는 카테고리 메뉴에 가리지 않게 */
+.panel,#caseCards,#jobBars,#fieldPanel{scroll-margin-top:calc(var(--header-h,115px) + 16px)}
+#v-links .panel,#v-guide .panel,#v-guide #fieldPanel{scroll-margin-top:calc(var(--header-h,115px) + 70px)}
 
 /* 화면 폭별 */
 @media(max-width:1024px){
@@ -453,7 +457,9 @@ button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 
 .rec-card p{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .rec-why{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:4px}
 .rec-why span{font-size:11.5px;padding:1px 7px;border-radius:3px;background:var(--accent-soft);color:var(--accent)}
-.rec-empty{margin:4px 0 0;padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:6px}
+.rec-empty{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:4px 0 0;padding:16px 18px;color:var(--fg);background:var(--accent-soft);border-radius:var(--radius)}
+.rec-empty>.icon{color:var(--accent);width:22px;height:22px}
+.rec-empty p{margin:0;flex:1;min-width:200px;font-size:15px}
 .rec-how{margin-top:14px;font-size:13px;color:var(--muted)}
 .rec-how summary{cursor:pointer;color:var(--accent)}
 .rec-how ol{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
@@ -520,10 +526,10 @@ button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 
 .post-item a{color:var(--fg);text-decoration:none}
 .post-item a:hover strong{color:var(--accent);text-decoration:underline}
 .post-item.past{opacity:.55}
+.post-item .now-body strong,.post-item .now-body small{white-space:normal;overflow-wrap:anywhere}   /* 긴 공고 이름·설명은 줄바꿈 */
 .post-acts{display:flex;align-items:center;gap:6px}
 .post-acts .text-button{font-size:12.5px;white-space:nowrap}
 .dday.past{color:var(--muted)!important}
-@media(max-width:520px){.post-acts .text-button{display:none}}
 
 /* 15. 내 스펙 진단 (직무 가이드, app.js renderSpecCheck) */
 .live-tools.spec-tools{grid-template-columns:minmax(120px,1fr) minmax(120px,1fr) minmax(200px,2fr)}
@@ -563,3 +569,90 @@ button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 
   nav a,nav a:first-child{padding-inline:6px}
 }
 @media(max-width:380px){nav a,nav a:first-child{font-size:13px;padding-inline:3px}}
+
+/* 18. 실제 데이터 / 가상 예시 구분: 실제는 남색 표시, 가상 예시를 쓰는 칸은 점선 테두리 + '가상 예시' 표시 */
+.chip.real{color:var(--accent);background:var(--accent-soft)}
+.chip.real::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.panel.is-virtual{border:1px dashed #c9a24a;background:#fffdf7}
+.insight-caution{margin:-8px 0 0}
+h2 small.count{font-size:14px;color:var(--muted);font-weight:normal;margin-left:4px}
+
+/* 19. 채용·취업지원: 따라오는 카테고리 메뉴, 요약 지표, 맞춤 추천 탭·추천 이유 */
+.sticky-steps{position:sticky;top:var(--header-h,115px);z-index:15;background:var(--bg);padding-block:8px;margin-block:-8px;box-shadow:0 1px 0 var(--line)}
+.summary,.my-recs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.my-recs{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+.sum-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:14px 18px;border:0;background:none;font:inherit;color:var(--fg);text-align:left;cursor:pointer}
+.sum-item+.sum-item{border-left:1px solid var(--line)}
+.sum-item:hover{background:var(--accent-soft)}
+.sum-item:hover .k{text-decoration:underline}
+.sum-item .k{font-size:13.5px;color:var(--accent)}
+.sum-item .v{font-size:24px;line-height:1.3;color:var(--fg);font-variant-numeric:tabular-nums}
+.sum-item .d{font-size:12px;color:var(--muted);line-height:1.45}
+.rec-saved{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:14px}
+.rec-saved .lbl{margin:0}
+.rec-saved-list{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.chip-btn{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:4px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--surface);font:inherit;font-size:14px;color:var(--fg);cursor:pointer}
+.chip-btn .icon{color:#9a7400;fill:var(--hl);width:15px;height:15px}
+.chip-btn:hover{border-color:var(--accent)}
+.rec-tabs{display:flex;flex-wrap:wrap;gap:0;margin:0 0 4px;border-bottom:1px solid var(--line)}
+.rec-tabs button{min-height:44px;padding:8px 16px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;font:inherit;font-size:15px;color:var(--muted);cursor:pointer}
+.rec-tabs button b{display:inline-block;min-width:22px;margin-left:4px;padding:0 6px;border-radius:var(--radius-sm);background:var(--sunk);color:var(--fg);font-size:13px;font-weight:normal;text-align:center}
+.rec-tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.rec-tabs button[aria-selected="true"] b{background:var(--accent);color:#fff}
+.rec-reason{display:flex;gap:6px;align-items:flex-start;margin:6px 0 0!important;padding:7px 10px;background:var(--hl-soft);border-radius:var(--radius-sm);color:var(--fg)!important;font-size:13.5px!important;line-height:1.5}
+.rec-reason .icon{color:var(--hl-ink);margin-top:2px}
+.rec-src{margin:12px 0 0}
+.rec-how h3{font-size:14px;margin:12px 0 4px;color:var(--fg)}
+
+/* 20. 직무 가이드: 이 분야 대표 직무를 관심 직무로 저장 */
+.group-hints{margin-top:14px}
+.group-hints .lbl{margin-bottom:6px}
+.hint-list{display:flex;flex-wrap:wrap;gap:8px}
+.save-btn{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:6px 14px 6px 10px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--surface);font:inherit;font-size:14.5px;color:var(--fg);cursor:pointer}
+.save-btn .icon{color:#66717d;width:18px;height:18px}
+.save-btn .save-state{font-size:12.5px;color:var(--accent);padding-left:8px;border-left:1px solid var(--line)}
+.save-btn:hover{border-color:var(--accent)}
+.save-btn[aria-pressed="true"]{border-color:#c9a24a;background:var(--hl-soft)}
+.save-btn[aria-pressed="true"] .icon{color:#9a7400;fill:var(--hl)}
+.save-btn[aria-pressed="true"] .save-state{color:var(--hl-ink)}
+
+/* 21. 나의 취업 준비: 다가오는 마감, 저장 목록 나눔, 홈 요약 */
+.deadline-list{list-style:none;margin:0;padding:0}
+.deadline-list li{display:grid;grid-template-columns:62px 118px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.deadline-list li:first-child{border-top:0}
+.deadline-list .dday{font-size:16px;color:var(--accent)}
+.deadline-list .dday.soon{color:var(--danger)}
+.dl-date{font-size:13.5px;color:var(--muted)}
+.dl-title{min-width:0}
+.dl-title a{color:var(--fg);text-decoration:none;font-size:15px}
+.dl-title a:hover{color:var(--accent);text-decoration:underline}
+.dl-title small{display:block;font-size:12.5px;color:var(--muted)}
+.post-group{font-size:15px;margin:16px 0 4px;color:var(--fg)}
+.post-group:first-child{margin-top:4px}
+.post-group small{font-size:13px;color:var(--muted);margin-left:4px}
+.dday.unknown{color:var(--muted)!important;font-size:14px!important}
+.home-my-counts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 6px;font-size:14px;color:var(--muted)}
+.home-my-counts b{color:var(--fg);font-size:16px}
+@media(max-width:1024px){
+  .summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .summary .sum-item:nth-child(3){border-left:0}
+  .summary .sum-item:nth-child(n+3){border-top:1px solid var(--line)}
+}
+@media(max-width:650px){
+  .sticky-steps{margin-inline:-16px;padding-inline:16px}
+  .sum-item{padding:12px 14px}
+  .sum-item .v{font-size:21px}
+  .my-recs{grid-template-columns:1fr}
+  .my-recs .sum-item+.sum-item{border-left:0;border-top:1px solid var(--line)}
+  .chip-btn{min-height:40px}
+  .rec-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .rec-tabs button{flex:none;padding:8px 12px;font-size:14px}
+  .deadline-list li{grid-template-columns:52px minmax(0,1fr);gap:2px 10px}
+  .deadline-list .dl-date{grid-column:2}
+  .deadline-list .dl-title{grid-column:1/-1}
+  .deadline-list .text-button{grid-column:1/-1;justify-self:start}
+  .post-item{grid-template-columns:52px minmax(0,1fr)}
+  .post-item .post-acts{grid-column:1/-1;justify-content:flex-end;flex-wrap:wrap}
+  .save-btn{width:100%;justify-content:flex-start}
+  .save-btn .save-state{margin-left:auto}
+}

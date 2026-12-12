@@ -140,33 +140,42 @@ function savedLabel(item) {
   if (item.kind === 'recommend') return '추천 직무 · ' + (GROUPS.find(g => g.id === item.group)?.name || '직무 가이드');
   return '진출 지도 · ' + ({ jobL: '대분류', jobM: '중분류', jobS: '소분류' }[item.level] || '직무');
 }
+// 관심 직무 저장 버튼(글자 있는 것): 직무 가이드의 '이 분야 대표 직무'
+function saveBtn(item) {
+  const on = isSaved(item.id);
+  return `<button type="button" class="save-btn" data-favorite="${esc(JSON.stringify(item))}" aria-pressed="${on}" aria-label="${esc(item.name)} ${on ? '즐겨찾기 해제' : '관심 직무로 저장'}">${icon('star')}<span class="save-name">${esc(item.name)}</span><span class="save-state">${on ? '저장됨' : '관심 직무로 저장'}</span></button>`;
+}
+const updateHeaderCount = () => { $('#savedCount').textContent = saved.length + savedPosts.length };
 function renderSaved() {
   const list = items => items.length
-    ? items.map(x => `<div class="saved-row"><div class="saved-title"><strong>${esc(x.name)}</strong><small>${esc(savedLabel(x))}</small></div><button type="button" class="text-button" data-open-favorite="${esc(x.id)}">보기</button>${star(x)}</div>`).join('')
-    : '<div class="saved-empty">아직 저장한 직무가 없습니다. 진출 지도·직무 가이드에서 직무 옆 별 버튼을 눌러 보세요.</div>';
-  $('#savedCount').textContent = saved.length;
-  $('#savedGuideCount').textContent = saved.length + '개 저장';
-  const recLink = saved.length ? `<button type="button" class="text-button rec-go" data-go-recs>관심 직무 맞춤 정부 지원 과정 보기${icon('arrow')}</button>` : '';
+    ? items.map(x => `<div class="saved-row"><div class="saved-title"><strong>${esc(x.name)}</strong><small>${esc(savedLabel(x))}</small></div><button type="button" class="text-button" data-open-favorite="${esc(x.id)}">상세 보기</button>${star(x)}</div>`).join('')
+    : '<div class="saved-empty">아직 저장한 관심 직무가 없습니다. 진출 지도·직무 가이드에서 직무 옆 별 버튼을 눌러 보세요.</div>';
+  updateHeaderCount();
+  $('#savedGuideCount').textContent = saved.length ? `${saved.length}개 저장 · 채용·취업지원의 맞춤 추천에 쓰입니다.` : '';
+  const recLink = saved.length ? `<button type="button" class="text-button rec-go" data-go-recs>관심 직무 맞춤 추천 보기${icon('arrow')}</button>` : '';
   $('#savedList').innerHTML = list(saved) + recLink;
-  $('#homeSavedList').innerHTML = list(saved.slice(0, 3)) + recLink;
-  $('#savedStorageNote').textContent = canPersist ? '이 브라우저에 저장되며 로그인은 필요하지 않습니다.' : '브라우저 저장소를 사용할 수 없어 현재 페이지에서만 유지됩니다.';
+  $('#myJobs').innerHTML = list(saved) + (saved.length ? recLink : `<button type="button" class="btn solid" data-go-view="guide" data-go-target="#groupPanel">관심 직무 찾기${icon('arrow')}</button>`);
+  $('#myJobsCount').textContent = saved.length ? saved.length + '개' : '';
+  $('#savedStorageNote').textContent = canPersist ? '이 브라우저에 저장되며 로그인은 필요하지 않습니다. 다른 기기와는 동기화되지 않습니다.' : '브라우저 저장소를 사용할 수 없어 현재 페이지에서만 유지됩니다.';
   document.querySelectorAll('[data-favorite]').forEach(b => {
     let x; try { x = JSON.parse(b.dataset.favorite) } catch { return }
     const active = isSaved(x.id);
     b.setAttribute('aria-pressed', active);
-    b.setAttribute('aria-label', x.name + (active ? ' 즐겨찾기 해제' : ' 즐겨찾기 추가'));
-    b.title = active ? '즐겨찾기 해제' : '관심 직무로 저장';
+    b.setAttribute('aria-label', x.name + (active ? ' 즐겨찾기 해제' : ' 관심 직무로 저장'));
+    if (b.classList.contains('save-btn')) b.querySelector('.save-state').textContent = active ? '저장됨' : '관심 직무로 저장';
+    else b.title = active ? '즐겨찾기 해제' : '관심 직무로 저장';
   });
+  renderHomeMy();
 }
 function toggleSaved(item) {
   const active = isSaved(item.id);
   saved = active ? saved.filter(x => x.id !== item.id) : [item, ...saved];
   try { localStorage.setItem(FAV_KEY, JSON.stringify(saved)); canPersist = true } catch (e) { canPersist = false; }
   renderSaved();
-  if (liveStarted) renderRecs();   // 채용·취업지원 화면을 연 적이 있으면 맞춤 추천도 다시 계산
+  if (recState.seq) renderRecs();   // 맞춤 추천을 한 번이라도 계산했으면 (채용·취업지원·나의 취업 준비) 다시 계산
   if (jobBoard.items) drawJobs();      // 수원대 채용정보의 '내 관심 직무'도
   $('#savedStatus').textContent = item.name + (active ? ' 즐겨찾기 해제' : ' 즐겨찾기 추가');
-  toast(active ? `'${item.name}' 즐겨찾기를 해제했습니다` : `'${item.name}'을(를) 관심 직무에 저장했습니다`, active ? null : ['즐겨찾기 보기', 'guide', '#savedPanel']);
+  toast(active ? `'${item.name}' 즐겨찾기를 해제했습니다` : `'${item.name}'을(를) 관심 직무에 저장했습니다`, active ? null : ['나의 취업 준비 보기', 'my', '#myJobsPanel']);
 }
 function openSaved(item) {
   if (!item) return;
@@ -356,6 +365,7 @@ function renderGuide() {
   $('#groupChips').innerHTML = GROUPS.map(x => `<button data-g="${x.id}" aria-pressed="${x.id === g.id}">${esc(x.name)}</button>`).join('');
   $('#groupChips').querySelectorAll('button').forEach(b => b.onclick = () => { state.group = b.dataset.g; store.set('group', b.dataset.g); renderGuide() });
   $('#groupPicked').innerHTML = `선택한 분야: <b>${esc(g.name)}</b>`;
+  $('#groupHints').innerHTML = `<p class="lbl">이 분야 대표 직무 · 관심 직무로 저장하면 채용·취업지원의 맞춤 추천에 쓰입니다</p><div class="hint-list">${g.hints.map(n => saveBtn(recFav(n, g.id))).join('')}</div>`;
   $('#fieldTitle').textContent = `${g.name} 분야 살펴보기`;
   document.querySelectorAll('[data-group-name]').forEach(el => el.textContent = g.name);
   const jobs = g.jobs.filter(j => jobMap[j]).map(j => [j, jobMap[j]]).sort((a, b) => b[1] - a[1]);
@@ -378,11 +388,11 @@ const countTop = (vals, k = 3) => Object.entries(vals.reduce((a, v) => (v && (a[
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null };
 function renderRoadmap(g, d) {
   const R = SIM.filter(r => CASE_GROUP[r.job] === g.id), n = R.length;
-  $('#roadmapChip').textContent = `가상 사례 ${n}명 기반 · 실제 졸업생 아님`;
-  $('#roadmapNote').textContent = `가상 졸업생 사례(시연용 ${SIM.length}명) 중 ${g.name} 분야 직무로 간 ${n}명을 모은 숫자입니다. 실제 졸업생 통계가 아닙니다.`;
-  if (!n) { $('#steps').innerHTML = '<p class="note">이 분야로 연결된 가상 사례가 없습니다.</p>'; return }
+  $('#roadmapChip').textContent = `가상 예시 ${n}건 기반 · 실제 졸업생 아님`;
+  $('#roadmapNote').textContent = `시연용 가상 졸업생 예시 ${SIM.length}건 중 ${g.name} 분야 직무 ${n}건을 모은 숫자입니다. 실제 졸업생 통계가 아니며 취업 가능성을 뜻하지 않습니다.`;
+  if (!n) { $('#steps').innerHTML = '<p class="status-box">이 분야로 연결된 가상 예시가 없습니다. 다른 분야를 골라 보세요.</p>'; renderSpecCheck(); return }
   const share = c => Math.round(c / n * 100) + '%';
-  const named = pairs => pairs.map(([v, c]) => `${esc(v)} <b class="num">${c}</b>명`).join(' · ');
+  const named = pairs => pairs.map(([v, c]) => `${esc(v)} <b class="num">${c}</b>건`).join(' · ');
   const mine = R.filter(r => r.dept === d.dept).length;
   const noCert = R.filter(r => !r.certs || r.certs === '없음').length;
   const certs = countTop(R.flatMap(r => !r.certs || r.certs === '없음' ? [] : String(r.certs).split(',').map(c => c.trim())));
@@ -392,21 +402,21 @@ function renderRoadmap(g, d) {
   const seen = new Set(), examples = [...award, ...R].filter(r => r.detail && !seen.has(r.job) && seen.add(r.job)).slice(0, 2);
   const steps = [
     ['탐색', '1~2학년', [
-      `이 분야로 간 선배 <b class="num">${n}</b>명의 직무: ${named(countTop(R.map(r => r.job)))}`,
-      `많이 간 곳: ${countTop(R.map(r => r.orgType)).map(([v, c]) => `${esc(v)} ${share(c)}`).join(' · ')}`,
-      `주로 온 학과: ${countTop(R.map(r => r.dept)).map(([v]) => esc(v)).join(' · ')}`,
-      mine ? `내 학과(${esc(d.dept)})에서 이 분야로 간 선배 <b class="num">${mine}</b>명 → <a href="#dept">학과 현황에서 사례 보기</a>`
-        : `내 학과(${esc(d.dept)})에서 이 분야로 간 가상 선배는 없습니다. 위 학과 선배들의 사례를 참고하세요.`]],
+      `이 분야 가상 예시 <b class="num">${n}</b>건의 직무: ${named(countTop(R.map(r => r.job)))}`,
+      `예시의 취업 기관 유형: ${countTop(R.map(r => r.orgType)).map(([v, c]) => `${esc(v)} ${share(c)}`).join(' · ')}`,
+      `예시가 많은 학과: ${countTop(R.map(r => r.dept)).map(([v]) => esc(v)).join(' · ')}`,
+      mine ? `내 학과(${esc(d.dept)}) 가상 예시 <b class="num">${mine}</b>건 → <a href="#dept">학과 현황에서 예시 보기</a>`
+        : `내 학과(${esc(d.dept)})에는 이 분야 가상 예시가 없습니다. 다른 학과 예시를 참고하세요.`]],
     ['준비', '3학년', [
-      `자격증: ${named(certs)}${noCert ? ` (자격증 없이 간 선배 ${share(noCert)})` : ''}`,
-      toeic.length ? `어학: 토익 중앙값 <b class="num">${median(toeic)}</b>점 (점수가 있는 선배 ${share(toeic.length)} 기준)` : '어학: 토익 점수를 낸 선배가 없습니다.',
+      `자격증: ${named(certs)}${noCert ? ` (자격증 없는 예시 ${share(noCert)})` : ''}`,
+      toeic.length ? `어학: 토익 중앙값 <b class="num">${median(toeic)}</b>점 (점수가 있는 예시 ${share(toeic.length)} 기준)` : '어학: 토익 점수가 있는 예시가 없습니다.',
       `학점: 평균 <b class="num">${(gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2)}</b> (4.5 만점)`,
       `많이 한 활동: ${countTop(R.map(r => r.activity)).map(([v]) => esc(v)).join(' · ')}`]],
     ['지원', '4학년', [
-      award.length ? `공모전·경진대회 수상·본선 진출 선배 ${share(award.length)}. 활동 결과물을 포트폴리오로 정리` : '활동 결과물(보고서·발표 자료)을 포트폴리오로 정리',
-      ...examples.map(r => `선배 활동 예: ‘${esc(String(r.detail).split(':')[0])}’ (${esc(r.activity)}) → ${esc(r.job)}`),
-      `<a href="https://career.suwon.ac.kr/Career/Alumni/Alumni.aspx" target="_blank" rel="noopener">진로취업 포털 선배 멘토링</a>으로 이 분야 선배에게 직접 물어보기 (학생 로그인 필요)`,
-      `<button type="button" class="text-button" data-go-links-group>이 분야 채용공고·훈련과정 보기${icon('arrow')}</button>`,
+      award.length ? `공모전·경진대회 수상·본선 진출 예시 ${share(award.length)}. 활동 결과물을 포트폴리오로 정리` : '활동 결과물(보고서·발표 자료)을 포트폴리오로 정리',
+      ...examples.map(r => `예시 활동: ‘${esc(String(r.detail).split(':')[0])}’ (${esc(r.activity)}) → ${esc(r.job)}`),
+      `<a href="https://career.suwon.ac.kr/Career/Alumni/Alumni.aspx" target="_blank" rel="noopener">진로취업 포털 선배 멘토링</a>으로 실제 선배에게 직접 물어보기 (학생 로그인 필요)`,
+      `<button type="button" class="text-button" data-go-links-group>이 분야 채용공고·교육과정 보기${icon('arrow')}</button>`,
       '<a href="https://www.suwon.ac.kr/index.html?menuno=816" target="_blank" rel="noopener">취업지원과 상담 안내</a>']],
   ];
   $('#steps').innerHTML = steps.map(([t, w, items]) => `<div class="step"><div class="when">${w}</div><h3>${t}</h3><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`).join('');
@@ -507,11 +517,13 @@ const LIVE_EMPTY = { programs: '곧 열리는 프로그램이 없습니다. 다�
 const sourceChip = (sel, name, mode, updated) => document.querySelectorAll(sel).forEach(c => {
   const live = mode === 'live';
   c.classList.toggle('on', live);
-  c.textContent = live ? `${name} 실시간 반영 중` : `${name} · ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 기준`;
+  const when = updated ? `${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 ${updated.slice(11, 16)}` : '';
+  c.textContent = live ? `${name} 실시간 반영 중${when ? ` · ${when} 갱신` : ''}` : `${name} · ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 기준`;
   c.title = live ? '' : `${name} 자료를 ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 ${updated.slice(11, 16)}에 받아 둔 것입니다 (실시간 연결이 안 될 때 보여줌)`;
 });
+let work24Updated = '';
 function setWork24Mode(mode, updated) {
-  work24Mode = mode;
+  work24Mode = mode; work24Updated = mode === 'live' ? '' : (updated || '');
   sourceChip('[data-w24-chip]', '고용24', mode, updated);
 }
 async function fetchWork24(kind, params) {
@@ -519,7 +531,7 @@ async function fetchWork24(kind, params) {
     try {
       const r = await fetch(API_ENDPOINTS.work24 + '?' + new URLSearchParams({ kind, ...params }));
       const body = await r.json().catch(() => null);
-      if (r.ok && body && Array.isArray(body.items)) { setWork24Mode('live'); return body }
+      if (r.ok && body && Array.isArray(body.items)) { setWork24Mode('live', ''); return body }
     } catch (e) { /* 아래에서 미리 받은 자료로 */ }
   }
   if (!work24Snap) work24Snap = fetch(DATA_FILES.work24).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json() }).catch(e => { work24Snap = null; throw e });
@@ -628,7 +640,7 @@ function setProgramsView(view) {
 }
 const loadPrograms = () => loadLive('programs', { top: $('#programsOffice').value });
 
-/* 관심 직무 맞춤 정부 지원 과정 (채용·취업지원 화면 맨 위). 즐겨찾기한 직무마다 국민내일배움카드 훈련과정을 골라 준다.
+/* 관심 직무 맞춤 교육과정 (채용·취업지원 '관심 직무 맞춤 추천'의 교육과정 탭). 즐겨찾기한 직무마다 국민내일배움카드 훈련과정을 골라 준다.
    ① 직무 → 직무 분야 (data/job_groups.json): 추천에서 저장한 것은 그 분야, 직무 이름이 분야의 jobs 에 있으면 그 분야,
       없으면 이름에 분야 낱말(jobKeywords·trainKeywords·hints·분야 이름)이 가장 많이 들어 있는 분야
    ② 분야의 NCS 직무 분류 코드(ncs)로 고용24 훈련과정을 불러온다: 수원시 + 경기, 두 달 안에 시작하는 과정
@@ -664,43 +676,107 @@ function scoreCourse(x, g, words) {
   const found = [...new Set([...words, ...(g.trainKeywords || [])])].filter(w => title.includes(w.toLowerCase()));
   const kws = found.filter(w => !found.some(o => o !== w && o.includes(w))).slice(0, 3);   // '개발자'가 있으면 '개발'은 따로 세지 않는다
   rel += kws.length * 2; kws.forEach(w => why.push(`'${w}' 포함`));
+  const reason = `${g.name} 분야와 같은 NCS ${hit[1]} 과정입니다.${kws.length ? ` 과정 이름에 ${kws.map(w => `'${w}'`).join(', ')}이(가) 들어 있습니다.` : ''}`;
   let bonus = 0;
   if ((x.areaCd || '').startsWith('4111')) { bonus += 2; why.push('수원') } else if ((x.areaCd || '').startsWith('41')) { bonus += 1; why.push('경기') }
   if (x.start && (new Date(x.start) - Date.now()) / 864e5 <= 30) { bonus += 1; why.push('한 달 안에 시작') }
   if (x.score >= 90) { bonus += .5; why.push(`만족도 ${x.score}점`) }
-  return { x, rel, total: rel + bonus, why };
+  return { x, rel, total: rel + bonus, why, reason };
 }
-async function renderRecs() {
-  const el = $('#recList'), seq = ++recSeq, favs = saved.slice(0, REC_MAX_FAV);
-  if (!favs.length) {
-    el.innerHTML = '<p class="rec-empty">아직 즐겨찾기한 직무가 없습니다. <a href="#paths">진출 지도</a>나 <a href="#guide">직무 가이드</a>에서 관심 직무 옆 별 버튼을 누르면, 그 직무와 관련된 국민내일배움카드 훈련과정을 골라 드립니다.</p>';
-    return;
-  }
-  el.innerHTML = '<p class="note">관심 직무에 맞는 과정을 고르는 중…</p>';
+/* 관심 직무 맞춤 추천 (채용·취업지원 맨 위). 저장한 관심 직무로 세 가지를 고르고 추천 이유를 붙인다.
+   공고: jobMatcher (직무 이름 3점 + 업무 내용 1점) / 교육과정: 위 scoreCourse (직무마다 3개) / 교내 프로그램: programMatcher (이름에 직무·분야 낱말)
+   계산 결과(recState)는 요약 지표, '나의 취업 준비' 숫자도 함께 쓴다. 추천 이유에는 실제로 일치한 근거만 적는다 */
+const recState = { tab: 'jobs', seq: 0, jobs: null, training: null, programs: null, err: {} };
+async function trainingRecs(favs) {
   const plans = favs.map(f => ({ f, g: groupForFav(f) }));
   const codes = [...new Set(plans.flatMap(p => p.g ? (p.g.ncs || []).map(c => c[0]) : []))];
   const pools = Object.fromEntries(await Promise.all(codes.map(async c => [c, await recPool(c)])));
-  if (seq !== recSeq) return;                       // 그사이 즐겨찾기가 바뀌었으면 버린다
   const today = todayKST();
-  el.innerHTML = plans.map(({ f, g }) => {
-    const head = `<h3><span class="rec-star">${icon('star')}</span>${esc(f.name)}${g ? `<small>${esc(g.name)} 분야 · NCS ${(g.ncs || []).map(c => esc(c[1])).join(', ')}</small>` : ''}</h3>`;
-    if (!g) return `<section class="rec-fav">${head}<p class="note">이 직무와 연결된 직무 분야를 찾지 못했습니다. 고용24 훈련 통합검색에서 직접 찾아보세요.</p></section>`;
+  return plans.map(({ f, g }) => {
+    if (!g) return { f, g, top: [] };
     const words = nameWords(f.name), seen = new Set();
     const top = (g.ncs || []).flatMap(([c]) => pools[c] || [])
       .filter(x => x.start > today).sort((a, b) => a.start.localeCompare(b.start))
       .filter(x => !seen.has(x.title + x.institution) && seen.add(x.title + x.institution))   // 같은 과정의 다른 회차는 가장 빠른 것만
       .map(x => scoreCourse(x, g, words)).filter(Boolean)
       .sort((a, b) => b.total - a.total || a.x.start.localeCompare(b.x.start)).slice(0, REC_PER_FAV);
-    const cards = top.map(({ x, rel, why }) => {
-      const level = rel >= 8 ? 3 : rel >= 5 ? 2 : 1;   // 관련도 3~10점 → ● 1~3개
-      return `<article class="rec-card"><div class="rec-top"><span class="rec-level" title="관련도 ${rel}점">관련도 <b>${'●'.repeat(level)}${'○'.repeat(3 - level)}</b></span><span>${md(x.start)} 시작</span></div>`
-        + `<h4>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</h4>`
-        + `<p>${esc(x.institution)}${x.address ? ' · ' + esc(x.address) : ''}</p>`
-        + `<div class="rec-why">${why.map(w => `<span>${esc(w)}</span>`).join('')}</div></article>`;
-    }).join('');
-    return `<section class="rec-fav">${head}${cards ? `<div class="rec-grid">${cards}</div>` : '<p class="note">두 달 안에 수원·경기에서 시작하는 관련 과정이 없습니다. 고용24 훈련 통합검색에서 다른 지역을 찾아보세요.</p>'}</section>`;
-  }).join('') + (saved.length > REC_MAX_FAV ? `<p class="note">즐겨찾기가 많아 최근 저장한 ${REC_MAX_FAV}개 직무만 보여줍니다.</p>` : '');
+    return { f, g, top };
+  });
 }
+// 교내 프로그램: 이름에 관심 직무의 이름 낱말·분야 낱말이 있으면 (흔한 낱말 제외)
+function programMatcher() {
+  const plans = saved.map(f => ({ f, words: [...new Set([...nameWords(f.name), ...groupWords(groupForFav(f))])].filter(w => w.length >= 2 && !JOB_STOP.has(w)) }));
+  return x => {
+    let best = null;
+    plans.forEach(({ f, words }) => {
+      let hit = words.filter(w => hasWord(x.title, w));
+      hit = hit.filter(w => !hit.some(o => o !== w && o.includes(w)));
+      if (hit.length && (!best || hit.length > best.words.length)) best = { fav: f.name, words: hit };
+    });
+    return best;
+  };
+}
+const quoteList = ws => ws.map(w => `'${esc(w)}'`).join(', ');
+const jobReason = m => `관심 직무 '${esc(m.fav)}'와 관련된 공고입니다.${m.inTitle.length ? ` 직무 이름에 ${quoteList(m.inTitle)}` : ''}${m.inTitle.length && m.inBody.length ? ',' : ''}${m.inBody.length ? ` 업무 내용·응시자격에 ${quoteList(m.inBody.slice(0, 4))}` : ''}이(가) 있습니다.`;
+function renderRecs() {
+  const seq = ++recState.seq, favs = saved.slice(0, REC_MAX_FAV), has = saved.length > 0;
+  $('#recTabs').hidden = !has;
+  $('#recSaved').innerHTML = has
+    ? `<span class="lbl">저장한 관심 직무</span><div class="rec-saved-list">${saved.map(f => `<button type="button" class="chip-btn" data-open-favorite="${esc(f.id)}">${icon('star')}${esc(f.name)}</button>`).join('')}<a class="text-button" href="#my">관리하기${icon('arrow')}</a></div>`
+    : `<div class="rec-empty">${icon('info')}<p>관심 있는 직무를 저장하면 나에게 맞는 채용공고와 교육과정을 추천받을 수 있어요.</p><button type="button" class="btn solid" data-go-view="guide" data-go-target="#groupPanel">관심 직무 찾기${icon('arrow')}</button></div>`;
+  ['#recJobs', '#recList', '#recPrograms'].forEach(id => $(id).innerHTML = '');
+  Object.assign(recState, { jobs: null, training: null, programs: null, err: {} });
+  if (!has) { drawRecTabs(); updateSummary(); renderMyRecs(); return }
+  $('#recJobs').innerHTML = loadingBox('관심 직무에 맞는 공고를 고르는 중…');
+  $('#recList').innerHTML = loadingBox('관심 직무에 맞는 교육과정을 고르는 중…');
+  $('#recPrograms').innerHTML = loadingBox('관심 직무에 맞는 교내 프로그램을 고르는 중…');
+  drawRecTabs();
+  const done = () => { if (seq === recState.seq) { drawRecTabs(); updateSummary(); renderMyRecs() } };
+  careerOnce().then(({ items }) => {
+    if (seq !== recState.seq) return;
+    const match = jobMatcher(items);
+    recState.jobs = items.map(x => ({ x, m: match(x) })).filter(r => r.m).sort((a, b) => b.m.score - a.m.score || (a.x.deadline || '9999').localeCompare(b.x.deadline || '9999'));
+    const top = recState.jobs.slice(0, 5);
+    $('#recJobs').innerHTML = top.length
+      ? top.map(r => jobRow(r, jobReason(r.m))).join('') + (recState.jobs.length > top.length ? `<button type="button" class="more" data-jobs-tab="fav">맞춤 공고 ${recState.jobs.length}개 모두 보기</button>` : '')
+      : `<p class="status-box">저장한 관심 직무와 관련된 마감 전 공고가 지금은 없습니다. <button type="button" class="text-button" data-jobs-tab="">전체 채용공고 보기${icon('arrow')}</button></p>`;
+  }).catch(() => { recState.err.jobs = true; $('#recJobs').innerHTML = errorBox('채용공고를 불러오지 못해 맞춤 공고를 고르지 못했습니다.', 'recs') }).finally(done);
+  campusOnce().then(({ items }) => {
+    if (seq !== recState.seq) return;
+    const match = programMatcher();
+    recState.programs = items.map(x => ({ x, m: match(x) })).filter(r => r.m);
+    $('#recPrograms').innerHTML = recState.programs.length
+      ? recState.programs.map(({ x, m }) => campusRow(x, `관심 직무 '${esc(m.fav)}'와 관련된 낱말 ${quoteList(m.words)}이(가) 프로그램 이름에 있습니다.`)).join('')
+      : `<p class="status-box">저장한 관심 직무와 이름이 직접 관련된 교내 프로그램은 지금 없습니다. 서류·면접 등 모든 학생 대상 프로그램은 <button type="button" class="text-button" data-scroll="#campusPanel">교내 취업 프로그램 전체 보기${icon('arrow')}</button></p>`;
+  }).catch(() => { recState.err.programs = true; $('#recPrograms').innerHTML = errorBox('교내 프로그램을 불러오지 못했습니다.', 'recs') }).finally(done);
+  trainingRecs(favs).then(plans => {
+    if (seq !== recState.seq) return;
+    const uniq = new Set(); plans.forEach(p => p.top.forEach(t => uniq.add(t.x.title + '|' + t.x.institution)));
+    recState.training = [...uniq];
+    $('#recList').innerHTML = `<p class="note rec-src">국민내일배움카드 훈련과정 · 수원·경기에서 두 달 안에 시작 · <span class="chip w24" data-w24-chip>고용24</span></p>` + plans.map(({ f, g, top }) => {
+      const head = `<h3><span class="rec-star">${icon('star')}</span>${esc(f.name)}${g ? `<small>${esc(g.name)} 분야 · NCS ${(g.ncs || []).map(c => esc(c[1])).join(', ')}</small>` : ''}</h3>`;
+      if (!g) return `<section class="rec-fav">${head}<p class="note">이 직무와 연결된 직무 분야를 찾지 못했습니다. 아래 훈련과정 검색에서 직접 찾아보세요.</p></section>`;
+      const cards = top.map(({ x, rel, why, reason }) => {
+        const level = rel >= 8 ? 3 : rel >= 5 ? 2 : 1;   // 관련도 3~10점 → ● 1~3개
+        return `<article class="rec-card"><div class="rec-top"><span class="rec-level" title="관련도 ${rel}점">관련도 <b>${'●'.repeat(level)}${'○'.repeat(3 - level)}</b></span><span>${md(x.start)} 시작</span></div>`
+          + `<h4>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</h4>`
+          + `<p>${esc(x.institution)}${x.address ? ' · ' + esc(x.address) : ''}</p>`
+          + `<p class="rec-reason">${icon('check')}<span>관심 직무 '${esc(f.name)}': ${esc(reason)}</span></p>`
+          + `<div class="rec-why">${why.map(w => `<span>${esc(w)}</span>`).join('')}</div></article>`;
+      }).join('');
+      return `<section class="rec-fav">${head}${cards ? `<div class="rec-grid">${cards}</div>` : '<p class="note">두 달 안에 수원·경기에서 시작하는 관련 과정이 없습니다. 아래 훈련과정 검색에서 다른 지역을 찾아보세요.</p>'}</section>`;
+    }).join('') + (saved.length > REC_MAX_FAV ? `<p class="note">관심 직무가 많아 최근 저장한 ${REC_MAX_FAV}개 직무만 교육과정을 골랐습니다.</p>` : '');
+    if (work24Mode) setWork24Mode(work24Mode, work24Updated);
+  }).catch(() => { recState.err.training = true; $('#recList').innerHTML = errorBox('고용24 교육과정을 불러오지 못했습니다.', 'recs') }).finally(done);
+}
+function drawRecTabs() {
+  const n = k => recState.err[k] ? '!' : recState[k] == null ? '…' : recState[k].length;
+  $('#recNJobs').textContent = n('jobs'); $('#recNTraining').textContent = n('training'); $('#recNPrograms').textContent = n('programs');
+  const map = { jobs: '#recJobs', training: '#recList', programs: '#recPrograms' };
+  document.querySelectorAll('#recTabs [data-rectab]').forEach(b => b.setAttribute('aria-selected', b.dataset.rectab === recState.tab));
+  Object.entries(map).forEach(([k, id]) => $(id).hidden = !saved.length || k !== recState.tab);
+}
+const setRecTab = tab => { recState.tab = tab; drawRecTabs() };
 // 훈련과정 직무 분야: 분야의 NCS 코드가 여러 개면 코드마다 불러와 합친다 (관심 직무 맞춤 과정과 같은 코드, job_groups.json ncs)
 async function fetchTrainingGroup(params) {
   const g = GROUPS.find(x => x.id === params.group), codes = (g && g.ncs || []).map(c => c[0]);
@@ -755,11 +831,14 @@ async function loadJobs() {
   $('#jobsList').innerHTML = loadingBox('수원대 진로취업 포털에서 불러오는 중… (학교 서버가 느려 10초쯤 걸릴 수 있습니다)');
   let got;
   try { got = await careerOnce() } catch (e) {
+    jobsErr = true; updateSummary();
     $('#jobsList').innerHTML = errorBox(`채용공고를 불러오지 못했습니다. 잠시 후 다시 시도하거나 <a href="${CAREER_HOME}" target="_blank" rel="noopener">수원대 진로취업 포털</a>에서 직접 확인해 주세요.`, 'jobs');
     return;
   }
-  jobBoard.items = got.items;
+  jobBoard.items = got.items; jobsErr = false;
+  careerSrc = got.mode === 'live' ? `실시간 · ${+got.updated.slice(5, 7)}월 ${+got.updated.slice(8, 10)}일 ${got.updated.slice(11, 16)} 갱신` : `${+got.updated.slice(5, 7)}월 ${+got.updated.slice(8, 10)}일 받아 둔 자료`;
   setCareerMode(got.mode, got.updated);
+  updateSummary();
   const count = key => { const n = {}; got.items.forEach(x => key(x).forEach(k => n[k] = (n[k] || 0) + 1)); return Object.entries(n).sort((a, b) => b[1] - a[1]) };
   $('#jobsType').innerHTML = opts([['', '전체'], ...count(x => (x.workType || '').split('·').filter(Boolean)).map(([k, n]) => [k, `${k} (${n})`])], '');
   $('#jobsArea').innerHTML = opts([['', '전체'], ...count(x => x.area ? [x.area.split(' ')[0]] : []).map(([k, n]) => [k, `${k} (${n})`])], '');
@@ -782,14 +861,14 @@ function makeMatcher(items, plans) {
       inTitle = inTitle.filter(w => !inTitle.some(o => o !== w && o.includes(w)));   // '개발자'가 있으면 '개발'은 따로 세지 않는다
       const inBody = words.filter(w => !generic.has(w) && !inTitle.some(o => o.includes(w) || w.includes(o)) && hasWord(body, w));
       const score = 3 * inTitle.length + inBody.length;
-      if (score >= JOB_MATCH_MIN && (!best || score > best.score)) best = { score, fav: f.name, words: [...inTitle, ...inBody] };
+      if (score >= JOB_MATCH_MIN && (!best || score > best.score)) best = { score, fav: f.name, words: [...inTitle, ...inBody], inTitle, inBody };
     });
     return best;
   };
 }
 const ddays = d => Math.round((new Date(d + 'T00:00:00+09:00') - new Date(todayKST() + 'T00:00:00+09:00')) / 864e5);
 const jobTitle = x => (x.jobs || []).length ? x.jobs.join(' · ') + (x.moreJobs ? ` 외 ${x.moreJobs}개` : '') : x.title;
-function jobRow({ x, m }) {
+function jobRow({ x, m }, reason) {
   const left = x.deadline ? ddays(x.deadline) : null;
   const when = x.deadline
     ? `<b class="dday${left <= 3 ? ' soon' : ''}">${left === 0 ? 'D-DAY' : 'D-' + left}</b><span>${md(x.deadline)}${x.deadlineNote ? ' ' + esc(x.deadlineNote) : ''}</span><span>마감</span>`
@@ -799,7 +878,8 @@ function jobRow({ x, m }) {
   return `<article class="live-item job-item">${postStar(jobPost(x))}<div class="live-when">${when}</div><div>`
     + `<h3><a href="${esc(careerUrl(x.url))}" target="_blank" rel="noopener">${esc(title)}</a>${x.recommend ? ' <span class="chip job-rec">추천채용</span>' : ''}</h3>`
     + `<p class="job-co">${esc(x.company)}${x.industry ? ' · ' + esc(x.industry) : ''}</p>${facts ? `<p>${facts}</p>` : ''}`
-    + (m ? `<div class="rec-why job-why"><span class="fav">${icon('star')} ${esc(m.fav)}</span>${m.words.slice(0, 4).map(w => `<span>${esc(w)}</span>`).join('')}</div>` : '')
+    + (reason ? `<p class="rec-reason">${icon('check')}<span>${reason}</span></p>`
+      : m ? `<div class="rec-why job-why"><span class="fav">${icon('star')} ${esc(m.fav)}</span>${m.words.slice(0, 4).map(w => `<span>${esc(w)}</span>`).join('')}</div>` : '')
     + '</div></article>';
 }
 function drawJobs() {
@@ -814,25 +894,29 @@ function drawJobs() {
   const name = sel => sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.replace(/\s*\(\d+\)$/, '') : '';
   const on = [grp && `분야 <strong>${esc(grp.name)}</strong>`, type && `고용형태 <strong>${esc(type)}</strong>`, area && `지역 <strong>${esc(name($('#jobsArea')))}</strong>`, qRaw && `검색어 <strong>'${esc(qRaw)}'</strong>`].filter(Boolean);
   $('#jobsFilterState').innerHTML = on.length ? `<span>적용 중: ${on.join(' · ')}</span><button type="button" class="text-button" id="jobsReset">${icon('reset')}초기화</button>` : '';
-  const n = { '': rows.length, rec: rows.filter(r => r.x.recommend).length, fav: rows.filter(r => r.m).length, saved: rows.filter(r => isPostSaved(jobPost(r.x).id)).length };
-  $('#jobsFilter').innerHTML = [['', '전체'], ['rec', '추천채용'], ['fav', '내 관심 직무'], ['saved', '저장한 공고']]
+  const soon7 = x => x.deadline && ddays(x.deadline) >= 0 && ddays(x.deadline) <= 7;   // 마감일 없는 공고는 빼고 센다
+  const n = { '': rows.length, rec: rows.filter(r => r.x.recommend).length, fav: rows.filter(r => r.m).length, soon: rows.filter(r => soon7(r.x)).length, saved: rows.filter(r => isPostSaved(jobPost(r.x).id)).length };
+  $('#jobsFilter').innerHTML = [['', '전체'], ['rec', '추천채용'], ['fav', '내 관심 직무'], ['soon', '7일 이내 마감'], ['saved', '저장한 공고']]
     .map(([k, label]) => `<button type="button" data-tab="${k}" aria-pressed="${jobBoard.tab === k}">${label} ${n[k]}</button>`).join('');
   const fav = jobBoard.tab === 'fav', byDeadline = (a, b) => (a.x.deadline || '9999').localeCompare(b.x.deadline || '9999');
   $('#jobsSort').disabled = fav;   // 관심 직무는 관련도 순
-  const shown = rows.filter(r => jobBoard.tab === 'rec' ? r.x.recommend : fav ? r.m : jobBoard.tab === 'saved' ? isPostSaved(jobPost(r.x).id) : true)
+  const shown = rows.filter(r => jobBoard.tab === 'rec' ? r.x.recommend : fav ? r.m : jobBoard.tab === 'soon' ? soon7(r.x) : jobBoard.tab === 'saved' ? isPostSaved(jobPost(r.x).id) : true)
     .sort(fav ? (a, b) => b.m.score - a.m.score || byDeadline(a, b) : $('#jobsSort').value === 'new' ? (a, b) => b.x.posted.localeCompare(a.x.posted) : byDeadline);
-  const empty = fav && !saved.length
+  const tabName = { rec: '추천채용', fav: '내 관심 직무', soon: '7일 이내 마감', saved: '저장한 공고' }[jobBoard.tab];
+  const empty = on.length   // 검색·거르기 때문에 없으면 그 사실을 먼저 알린다
+    ? `조건에 맞는 공고가 없습니다${tabName ? ` ('${tabName}' 보기)` : ''}. 조건을 줄이거나 <button type="button" class="text-button" data-jobs-reset>${icon('reset')}초기화</button>해 보세요.${grp ? ' 분야 거르기는 공고의 직무 이름·업무 내용에 분야 낱말이 있는지로 판단합니다.' : ''}`
+    : fav && !saved.length
     ? '아직 즐겨찾기한 직무가 없습니다. <a href="#paths">진출 지도</a>나 <a href="#guide">직무 가이드</a>에서 관심 직무 옆 별 버튼을 누르면, 관련된 공고를 골라 드립니다.'
     : fav ? '즐겨찾기한 직무와 관련된 공고가 지금은 없습니다. 전체 공고를 살펴보거나 검색해 보세요.'
+    : jobBoard.tab === 'soon' ? '7일 안에 마감되는 공고가 없습니다. 마감일이 적히지 않은 공고(채용시까지 등)는 이 목록에서 빠집니다.'
     : jobBoard.tab === 'saved' ? '저장한 공고가 없습니다. 공고 오른쪽 별 버튼을 누르면 저장되고, 홈의 마감 알림판에 모입니다.'
-    : on.length ? `조건에 맞는 공고가 없습니다. 조건을 줄이거나 <button type="button" class="text-button" data-jobs-reset>${icon('reset')}초기화</button>해 보세요.${grp ? ' 분야 거르기는 공고의 직무 이름·업무 내용에 분야 낱말이 있는지로 판단합니다.' : ''}`
     : '마감 전 공고가 없습니다. 수원대 진로취업 포털에서 새 공고를 확인해 주세요.';
   $('#jobsList').innerHTML = (jobBoard.all ? shown : shown.slice(0, JOBS_SHOW)).map(jobRow).join('') || `<p class="${fav && !saved.length ? 'rec-empty' : 'status-box'}">${empty}</p>`;
   const more = $('#jobsMore');
   more.hidden = shown.length <= JOBS_SHOW;
   more.textContent = jobBoard.all ? '접기' : `전체 ${shown.length}개 보기`;
   const fresh = rows.filter(r => !(r.x.jobs || []).length && !r.x.text).length;
-  $('#jobsCount').innerHTML = shown.length ? `${fav ? '관심 직무 관련 공고' : jobBoard.tab === 'saved' ? '저장한 공고' : '마감 전 공고'} <strong>${shown.length}개</strong> · ${fav ? '관련도 순' : $('#jobsSort').value === 'new' ? '최근 등록 순' : '마감이 가까운 순'}`
+  $('#jobsCount').innerHTML = shown.length ? `${fav ? '관심 직무 관련 공고' : jobBoard.tab === 'saved' ? '저장한 공고' : jobBoard.tab === 'soon' ? '7일 이내 마감 공고' : '마감 전 공고'} <strong>${shown.length}개</strong> · ${fav ? '관련도 순' : $('#jobsSort').value === 'new' ? '최근 등록 순' : '마감이 가까운 순'}`
     + (fresh ? ` · 새로 올라온 ${fresh}개는 회사·마감일만 표시` : '') : '';
 }
 /* 수원대 교내 취업 프로그램: 진로취업 포털 '진로취업 비교과프로그램' 중 신청 중인 것 (신청 마감이 가까운 순).
@@ -856,22 +940,26 @@ async function fetchCampus() {
 }
 const campusOnce = () => campusP = campusP || fetchCampus().catch(e => { campusP = null; throw e });
 const ddayLabel = d => { const n = ddays(d); return `<b class="dday${n <= 3 ? ' soon' : ''}">${n === 0 ? 'D-DAY' : 'D-' + n}</b>` };
-function campusRow(x) {
+function campusRow(x, reason) {
   const today = todayKST();
   const period = x.from && x.to >= x.from && x.to >= today ? `참여 ${md(x.from)} ~ ${md(x.to)}` : '참여 일정은 안내에서 확인';   // 포털 자료에 참여 기간이 비었거나 지난 날짜로 적힌 경우가 있다
   return `<article class="live-item job-item">${postStar(programPost(x))}<div class="live-when">${x.applyTo ? `${ddayLabel(x.applyTo)}<span>${md(x.applyTo)}</span><span>신청 마감</span>` : '<b class="dday">상시</b>'}</div><div>`
     + `<h3><a href="${esc(careerUrl(x.url))}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.skill ? ` <span class="chip info">${esc(x.skill)}</span>` : ''}</h3>`
-    + `<p class="job-co">${esc(x.dept)}</p><p>대상: ${esc(x.target)}</p><p>${period}</p></div></article>`;
+    + `<p class="job-co">${esc(x.dept)}</p><p>대상: ${esc(x.target)}</p><p>${period}</p>`
+    + (reason ? `<p class="rec-reason">${icon('check')}<span>${reason}</span></p>` : '') + '</div></article>';
 }
 async function loadCampus() {
   $('#campusList').innerHTML = loadingBox('수원대 진로취업 포털에서 불러오는 중…');
   let got;
   try { got = await campusOnce() } catch (e) {
+    campusErr = true; updateSummary();
     $('#campusList').innerHTML = errorBox(`프로그램을 불러오지 못했습니다. 잠시 후 다시 시도하거나 <a href="${CAREER_HOME}" target="_blank" rel="noopener">수원대 진로취업 포털</a>에서 직접 확인해 주세요.`, 'campus');
     return;
   }
-  campus.items = got.items;
+  campus.items = got.items; campusErr = false;
+  campusSrc = got.mode === 'live' ? '실시간' : `${+got.updated.slice(5, 7)}월 ${+got.updated.slice(8, 10)}일 받아 둔 자료`;
   sourceChip('[data-campus-chip]', '진로취업 포털', got.mode, got.updated);
+  updateSummary();
   drawCampus();
 }
 function drawCampus() {
@@ -928,7 +1016,7 @@ function setSavedPosts(list) {
 function toggleSavedPost(p) {
   const on = isPostSaved(p.id);
   setSavedPosts(on ? savedPosts.filter(x => x.id !== p.id) : [p, ...savedPosts]);
-  toast(on ? '마감 알림판에서 뺐습니다' : `마감 알림판에 저장했습니다${p.deadline ? ` (${md(p.deadline)} 마감)` : ''}`, on ? null : ['알림판·캘린더 보기', 'home', '#postBoardPanel']);
+  toast(on ? '저장을 해제했습니다' : `나의 취업 준비에 저장했습니다${p.deadline ? ` (${md(p.deadline)} 마감)` : ' (마감일 미확인)'}`, on ? null : ['마감 일정 보기', 'my', '#myDeadlinePanel']);
 }
 // 캘린더: 구글 캘린더 일정 만들기 주소, 여러 개를 한 번에 넣는 .ics 파일 (하루짜리 일정 + 하루 전 알림)
 const ymd = d => d.replace(/-/g, '');
@@ -955,62 +1043,111 @@ function downloadIcs(list) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function renderPostBoard() {
-  const today = todayKST(), list = [...savedPosts].sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
-  const upcoming = list.filter(p => p.deadline && p.deadline >= today);
-  $('#postCount').textContent = list.length;
-  $('#postBoard').innerHTML = list.map(p => {
-    const past = p.deadline && p.deadline < today;
-    const when = !p.deadline ? '<b class="dday">상시</b>' : past ? '<b class="dday past">마감</b>' : ddayLabel(p.deadline);
-    return `<div class="now-item post-item${past ? ' past' : ''}"><span class="now-dday">${when}</span>`
-      + `<span class="now-body"><a href="${esc(careerUrl(p.url))}" target="_blank" rel="noopener"><strong>${esc(p.title)}</strong></a>`
-      + `<small>${p.kind === 'program' ? '교내 프로그램' : '채용공고'} · ${esc(p.org)}${p.deadline ? ` · ${md(p.deadline)}${p.note ? ' ' + esc(p.note) : ''} ${p.kind === 'program' ? '신청 ' : ''}마감` : ''}</small></span>`
-      + `<span class="post-acts">${p.deadline && !past ? `<a class="text-button" href="${esc(gcalUrl(p))}" target="_blank" rel="noopener">${icon('calendar')}구글 캘린더</a>` : ''}`
-      + `<button type="button" class="fav-star" data-unsave-post="${esc(p.id)}" aria-pressed="true" aria-label="${esc(p.title)} 저장 해제" title="저장 해제">${icon('star')}</button></span></div>`;
-  }).join('') || `<p class="saved-empty">채용·취업지원 화면의 수원대 채용공고나 교내 프로그램 오른쪽 별 버튼을 누르면 여기에 마감일이 모입니다. <button type="button" class="text-button" data-go-view="links" data-go-target="#jobsPanel">채용공고 보러 가기${icon('arrow')}</button></p>`;
-  $('#postIcs').hidden = !upcoming.length;
-  $('#postClear').hidden = !list.some(p => p.deadline && p.deadline < today);
+// 저장한 채용공고·프로그램 (나의 취업 준비): 모집 중 / 마감일 미확인 / 마감됨, 그리고 '다가오는 마감 일정'
+const byDeadline = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999');
+function postRow(p) {
+  const today = todayKST(), past = p.deadline && p.deadline < today;
+  const when = !p.deadline ? '<b class="dday unknown">미확인</b>' : past ? '<b class="dday past">마감</b>' : ddayLabel(p.deadline);
+  const dl = !p.deadline ? '마감일 미확인' : `${md(p.deadline)}${p.note ? ' ' + esc(p.note) : ''} ${p.kind === 'program' ? '신청 ' : ''}마감`;
+  return `<div class="now-item post-item${past ? ' past' : ''}"><span class="now-dday">${when}</span>`
+    + `<span class="now-body"><a href="${esc(careerUrl(p.url))}" target="_blank" rel="noopener"><strong>${esc(p.title)}</strong></a>`
+    + `<small>${p.kind === 'program' ? '교내 프로그램' : '채용공고'} · ${esc(p.org)} · ${dl}</small></span>`
+    + `<span class="post-acts"><a class="text-button" href="${esc(careerUrl(p.url))}" target="_blank" rel="noopener">원문${icon('external')}</a>`
+    + `${p.deadline && !past ? `<a class="text-button" href="${esc(gcalUrl(p))}" target="_blank" rel="noopener">${icon('calendar')}구글 캘린더</a>` : ''}`
+    + `<button type="button" class="fav-star" data-unsave-post="${esc(p.id)}" aria-pressed="true" aria-label="${esc(p.title)} 저장 해제" title="저장 해제">${icon('star')}</button></span></div>`;
 }
-
-/* 내 스펙 진단 (직무 가이드, 준비 로드맵 아래): 학점·토익·자격증을 위에서 고른 분야의 가상 선배들(renderRoadmap 과 같은 사례)과 비교.
+function renderPostBoard() {
+  const today = todayKST();
+  const open = savedPosts.filter(p => p.deadline && p.deadline >= today).sort(byDeadline);
+  const unknown = savedPosts.filter(p => !p.deadline);
+  const past = savedPosts.filter(p => p.deadline && p.deadline < today).sort((a, b) => byDeadline(b, a));
+  const group = (title, list, note) => list.length ? `<h3 class="post-group">${title} <small>${list.length}</small></h3>${note ? `<p class="note">${note}</p>` : ''}<div class="now-list">${list.map(postRow).join('')}</div>` : '';
+  $('#postCount').textContent = savedPosts.length ? savedPosts.length + '개' : '';
+  $('#postBoard').innerHTML = savedPosts.length
+    ? group('모집 중', open) + group('마감일 미확인', unknown, '원문에서 마감일을 확인하세요.') + group('마감됨', past, '마감일이 지난 정보입니다. 필요 없으면 지워 주세요.')
+    : `<p class="saved-empty">저장한 공고·프로그램이 없습니다. 채용·취업지원의 수원대 채용공고나 교내 프로그램 오른쪽 별 버튼을 누르면 여기에 모입니다. <button type="button" class="text-button" data-go-view="links" data-go-target="#jobsPanel">채용공고 보러 가기${icon('arrow')}</button></p>`;
+  $('#myDeadlines').innerHTML = open.length
+    ? `<ol class="deadline-list">${open.slice(0, 6).map(p => `<li>${ddayLabel(p.deadline)}<span class="dl-date">${md(p.deadline)}${p.note ? ' ' + esc(p.note) : ''}</span>`
+      + `<span class="dl-title"><a href="${esc(careerUrl(p.url))}" target="_blank" rel="noopener">${esc(p.title)}</a><small>${p.kind === 'program' ? '교내 프로그램' : '채용공고'} · ${esc(p.org)}</small></span>`
+      + `<a class="text-button" href="${esc(gcalUrl(p))}" target="_blank" rel="noopener">${icon('calendar')}구글 캘린더</a></li>`).join('')}</ol>`
+      + (open.length > 6 ? `<p class="note">외 ${open.length - 6}개는 아래 '저장한 채용공고·프로그램'에서 볼 수 있습니다.</p>` : '')
+    : `<p class="saved-empty">다가오는 마감 일정이 없습니다.${unknown.length ? ` 마감일이 확인되지 않은 저장 항목 ${unknown.length}개는 아래 목록에 있습니다.` : ''} <button type="button" class="text-button" data-go-view="links" data-go-target="#jobsPanel">채용공고 보러 가기${icon('arrow')}</button></p>`;
+  $('#postIcs').hidden = !open.length;
+  $('#postClear').hidden = !past.length;
+  updateHeaderCount(); renderHomeMy();
+}
+// 나의 취업 준비 화면: 맞춤 추천 숫자 (채용·취업지원 맨 위와 같은 계산 recState)
+function renderMyRecs() {
+  const v = (k, unit) => !saved.length ? '—' : recState.err[k] ? '불러오지 못함' : recState[k] == null ? '…' : recState[k].length + unit;
+  $('#myNJobs').textContent = v('jobs', '건'); $('#myNTraining').textContent = v('training', '개'); $('#myNPrograms').textContent = v('programs', '개');
+  document.querySelectorAll('[data-myrec]').forEach(b => b.title = saved.length ? '채용·취업지원의 맞춤 추천으로 이동' : '관심 직무를 먼저 저장하세요');
+}
+function renderMy() { renderSaved(); renderMyRecs(); renderPostBoard() }
+// 홈 '나의 취업 준비' 요약: 저장한 수와 가까운 마감 3개
+function renderHomeMy() {
+  const el = $('#homeMyBody'); if (!el) return;
+  const today = todayKST(), open = savedPosts.filter(p => p.deadline && p.deadline >= today).sort(byDeadline);
+  if (!saved.length && !savedPosts.length) {
+    el.innerHTML = `<p class="saved-empty">관심 직무나 공고를 저장하면 여기에서 다가오는 마감과 맞춤 추천을 한눈에 볼 수 있어요. <button type="button" class="text-button" data-go-view="guide" data-go-target="#groupPanel">관심 직무 찾기${icon('arrow')}</button></p>`;
+    return;
+  }
+  el.innerHTML = `<p class="home-my-counts"><span>관심 직무 <b>${saved.length}</b>개</span><span>저장한 공고·프로그램 <b>${savedPosts.length}</b>개</span><span>모집 중 <b>${open.length}</b>개</span></p>`
+    + (open.length ? `<div class="now-list">${open.slice(0, 3).map(p => `<a class="now-item" href="#my"><span class="now-dday">${ddayLabel(p.deadline)}</span><span class="now-body"><strong>${esc(p.title)}</strong><small>${esc(p.org)} · ${md(p.deadline)} ${p.kind === 'program' ? '신청 ' : ''}마감</small></span></a>`).join('')}</div>` : '<p class="note">다가오는 마감 일정이 없습니다.</p>');
+}
+// 채용·취업지원 요약 지표: 실제로 불러온 자료로만 계산 (못 불러오면 그렇게 표시)
+let jobsErr = false, campusErr = false, careerSrc = '', campusSrc = '';
+function updateSummary() {
+  const set = (id, v, note) => { $(id).textContent = v; $(id + 'Note').textContent = note };
+  const items = jobBoard.items;
+  if (items) {
+    const soon = items.filter(x => x.deadline && ddays(x.deadline) >= 0 && ddays(x.deadline) <= 7).length;
+    set('#sumAll', `${items.length}건`, `현재 불러온 공고 기준 · ${careerSrc}`);
+    set('#sumSoon', `${soon}건`, '마감일이 있는 공고 중 오늘~7일 뒤 (마감일 없는 공고 제외)');
+  } else if (jobsErr) { set('#sumAll', '—', '불러오지 못했습니다'); set('#sumSoon', '—', '불러오지 못했습니다') }
+  if (campus.items) set('#sumCampus', `${campus.items.length}개`, `진로취업 포털 '진행중' 기준 · ${campusSrc}`);
+  else if (campusErr) set('#sumCampus', '—', '불러오지 못했습니다');
+  if (!saved.length) set('#sumFav', '—', '관심 직무를 저장하면 계산돼요 (누르면 직무 찾기)');
+  else if (recState.err.jobs) set('#sumFav', '—', '불러오지 못했습니다');
+  else if (recState.jobs) set('#sumFav', `${recState.jobs.length}건`, `저장한 관심 직무 ${saved.length}개 기준`);
+  else set('#sumFav', '…', '고르는 중');
+}
+/* 나의 취업 준비 현황 (직무 가이드 ④, 준비 로드맵 아래): 학점·토익·자격증을 고른 분야의 가상 예시(renderRoadmap 과 같은 사례)와 나란히 놓는다.
    '상위 N%' = 선배 중 나보다 높은 사람의 비율 (같은 값은 절반으로 셈). 입력값은 이 브라우저에만 저장 */
 const SPEC_KEY = 'sunbae-eodiga.spec.v1';
 let spec = (() => { try { return JSON.parse(localStorage.getItem(SPEC_KEY) || '{}') || {} } catch (e) { return {} } })();
 const certList = r => !r.certs || r.certs === '없음' ? [] : String(r.certs).split(',').map(c => c.trim()).filter(Boolean);
-const topShare = (vals, mine) => { const hi = vals.filter(v => v > mine).length, eq = vals.filter(v => v === mine).length; return Math.max(1, Math.round((hi + eq / 2) / vals.length * 100)) };
+// 나의 취업 준비 현황 (직무 가이드 ④, 옛 '내 스펙 진단'): 내 학점·토익·자격증을 고른 분야의 가상 예시와 나란히 놓는다.
+// 순위(상위 N%)처럼 경쟁력을 매기지 않고, 가상 예시의 중앙값과 많이 보유한 자격증만 참고로 보여준다
 function renderSpecCheck() {
   const g = GROUPS.find(x => x.id === state.group) || GROUPS[0];
   const R = SIM.filter(r => CASE_GROUP[r.job] === g.id), n = R.length;
   $('#specGroupName').textContent = g.name;
-  if (!n) { $('#specCerts').innerHTML = ''; $('#specResult').innerHTML = '<p class="note">이 분야로 연결된 가상 사례가 없습니다.</p>'; return }
+  if (!n) { $('#specCerts').innerHTML = ''; $('#specResult').innerHTML = '<p class="status-box">이 분야로 연결된 가상 예시가 없습니다.</p>'; return }
   const top = countTop(R.flatMap(certList), 6), mineCerts = new Set([...(spec.certs || []), ...String(spec.other || '').split(',').map(c => c.trim()).filter(Boolean)]);
-  $('#specCerts').innerHTML = top.map(([c, k]) => `<button type="button" data-spec-cert="${esc(c)}" aria-pressed="${mineCerts.has(c)}">${icon('check')}${esc(c)} <small>선배 ${Math.round(k / n * 100)}%</small></button>`).join('');
+  $('#specCerts').innerHTML = top.map(([c, k]) => `<button type="button" data-spec-cert="${esc(c)}" aria-pressed="${mineCerts.has(c)}">${icon('check')}${esc(c)} <small>예시 ${Math.round(k / n * 100)}%</small></button>`).join('');
   const gpas = R.map(r => r.gpa).filter(v => typeof v === 'number'), toeics = R.map(r => r.toeic).filter(v => typeof v === 'number');
   const gpa = parseFloat(spec.gpa), toeic = parseInt(spec.toeic, 10);
   const okGpa = isFinite(gpa) && gpa > 0 && gpa <= 4.5, okToeic = isFinite(toeic) && toeic >= 10 && toeic <= 990;
   // 입력했는데 범위를 벗어나면 칸 아래에 안내 (비워 두면 비교만 안 한다)
-  const check = (id, bad, msg) => { $(id).toggleAttribute('aria-invalid', bad); if (bad) $(id).setAttribute('aria-invalid', 'true'); $(id + 'Error').hidden = !bad; $(id + 'Error').textContent = bad ? msg : '' };
+  const check = (id, bad, msg) => { if (bad) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid'); $(id + 'Error').hidden = !bad; $(id + 'Error').textContent = bad ? msg : '' };
   check('#specGpa', String(spec.gpa || '').trim() !== '' && !okGpa, '학점은 0보다 크고 4.5 이하인 숫자로 적어 주세요 (예: 3.6).');
   check('#specToeic', String(spec.toeic || '').trim() !== '' && !okToeic, '토익은 10~990 사이 점수로 적어 주세요. 점수가 없으면 비워 두세요.');
   const have = top.filter(([c]) => mineCerts.has(c)), miss = top.filter(([c]) => !mineCerts.has(c));
   const mg = median(gpas), mt = median(toeics);
-  const card = (k, v, d) => [k, v, d];
+  const vs = (mine, med, digits, unit = '') => { const d = mine - med; return Math.abs(d) < 1e-9 ? '중앙값과 같음' : `중앙값보다 ${Math.abs(d).toFixed(digits)}${unit} ${d > 0 ? '높음' : '낮음'}` };
   $('#specResult').innerHTML = '<div class="kpis spec-kpis" id="specCheckKpis"></div>';
   kpis($('#specCheckKpis'), [
-    okGpa ? card(`학점 ${gpa.toFixed(2)}`, `상위 <span class="hl">${topShare(gpas, gpa)}%</span>`, `가상 선배 ${gpas.length}명 중 · 선배 중앙값 ${mg.toFixed(2)}`)
-      : card('학점', '—', '학점을 넣으면 선배들과 비교해 드려요'),
-    okToeic ? card(`토익 ${toeic}점`, `상위 <span class="hl">${topShare(toeics, toeic)}%</span>`, `점수가 있는 선배 ${toeics.length}명 중 · 중앙값 ${mt}점`)
-      : card('토익', '—', toeics.length ? `선배 ${Math.round(toeics.length / n * 100)}%가 점수 보유 · 중앙값 ${mt}점` : '이 분야 선배 중 토익 점수가 있는 사람이 없습니다'),
-    card('자격증', `<span class="hl">${have.length}</span> / ${top.length}개`, '선배들이 많이 딴 자격증 중 보유'),
+    okGpa ? ['내 학점', gpa.toFixed(2), `가상 예시 중앙값 ${mg.toFixed(2)} · ${vs(gpa, mg, 2)}`] : ['내 학점', '—', '학점을 넣으면 가상 예시와 나란히 보여드려요'],
+    okToeic ? ['내 토익', `${toeic}점`, toeics.length ? `점수가 있는 가상 예시 중앙값 ${mt}점 · ${vs(toeic, mt, 0, '점')}` : '이 분야 예시에는 토익 점수가 없습니다']
+      : ['내 토익', '—', toeics.length ? `가상 예시의 ${Math.round(toeics.length / n * 100)}%가 점수 보유 · 중앙값 ${mt}점` : '이 분야 예시에는 토익 점수가 없습니다'],
+    ['많이 보유한 자격증 중 내가 가진 것', `${have.length} / ${top.length}개`, '가상 예시에서 많이 보유한 자격증 기준'],
   ]);
   const tips = [];
-  if (okGpa && gpa < mg) tips.push(`학점을 <b>${mg.toFixed(2)}</b> 이상으로 올리면 이 분야 선배 절반보다 높아집니다.`);
-  if (okToeic && toeic < mt) tips.push(`토익을 <b>${mt}점</b> 이상으로 올리면 점수가 있는 선배 절반보다 높아집니다 (지금보다 ${mt - toeic}점).`);
-  if (!okToeic && toeics.length / n >= .5) tips.push(`이 분야 선배 ${Math.round(toeics.length / n * 100)}%가 토익 점수를 냈습니다. 중앙값은 <b>${mt}점</b>입니다.`);
-  if (miss.length) tips.push(`다음 자격증 후보: ${miss.slice(0, 2).map(([c, k]) => `<b>${esc(c)}</b> (선배 ${Math.round(k / n * 100)}%)`).join(', ')}`);
-  if (okGpa && okToeic && gpa >= mg && toeic >= mt) tips.push('학점·토익 모두 이 분야 선배 중앙값 이상입니다. 준비 로드맵의 활동·포트폴리오에 집중해 보세요.');
-  $('#specResult').insertAdjacentHTML('beforeend', tips.length ? `<ul class="spec-tips">${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : '');
-  $('#specResult').insertAdjacentHTML('beforeend', '<p class="note">가상 졸업생 사례(시연용)와 비교한 참고 값입니다. 실제 채용 기준이 아닙니다.</p>');
+  if (miss.length) tips.push(`가상 예시에서 많이 보유한 자격증 중 아직 체크하지 않은 것: ${miss.slice(0, 2).map(([c, k]) => `<b>${esc(c)}</b> (예시의 ${Math.round(k / n * 100)}%)`).join(', ')}`);
+  if (!okToeic && toeics.length / n >= .5) tips.push(`이 분야 가상 예시의 ${Math.round(toeics.length / n * 100)}%가 토익 점수를 가지고 있습니다 (중앙값 <b>${mt}점</b>).`);
+  tips.push('준비 로드맵의 활동·포트폴리오 예시와 실제 채용공고의 응시자격도 함께 확인해 보세요.');
+  $('#specResult').insertAdjacentHTML('beforeend', `<ul class="spec-tips">${tips.map(t => `<li>${t}</li>`).join('')}</ul>`);
+  $('#specResult').insertAdjacentHTML('beforeend', '<p class="note">시연용 가상 졸업생 예시와 나란히 놓은 참고 값입니다. 실제 채용 기준이나 개인의 취업 가능성을 뜻하지 않습니다.</p>');
 }
 function saveSpec() {
   spec = { ...spec, gpa: $('#specGpa').value, toeic: $('#specToeic').value, other: $('#specOther').value };
@@ -1044,14 +1181,17 @@ function searchSaramin() {   // 수원대 공고 밖에서 더 찾고 싶을 때
 }
 
 /* ── 6. 이동(라우팅): 주소의 #home, #dept … 에 맞는 화면만 보인다 ─ */
-const VIEWS = ['home', 'paths', 'dept', 'guide', 'links'];
+const VIEWS = ['home', 'paths', 'dept', 'guide', 'links', 'my'];
 let pendingScroll = null;   // 다른 화면으로 옮긴 뒤 스크롤할 대상
 function route() {
-  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+  const h = decodeURIComponent(location.hash.slice(1)), v = VIEWS.includes(h) ? h : 'home';
+  if (h && !VIEWS.includes(h)) { history.replaceState(null, '', '#home'); toast('요청한 화면을 찾을 수 없어 홈으로 이동했습니다.') }   // 잘못된 주소
   VIEWS.forEach(x => $('#v-' + x).hidden = x !== v);
-  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); renderRecs(); loadJobs(); loadCampus(); linksContext(); }
+  if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); if (!recState.seq) renderRecs(); loadJobs(); loadCampus(); linksContext(); }
+  if (v === 'my') { if (!recState.seq) renderRecs(); renderMy() }
   hideTip();
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
+  if (v === 'my') $('#savedNav').setAttribute('aria-current', 'page'); else $('#savedNav').removeAttribute('aria-current');
 }
 function scrollToTarget(target) { requestAnimationFrame(() => requestAnimationFrame(() => { const el = $(target); if (el) el.scrollIntoView({ block: 'start' }) })) }
 function navigateTo(view, target) {
@@ -1083,9 +1223,21 @@ function bindEvents() {
     const sc2 = e.target.closest('[data-scroll]');
     if (sc2) { scrollToTarget(sc2.dataset.scroll); const t = $(sc2.dataset.scroll); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }) } return }
     const rt = e.target.closest('[data-retry]');
-    if (rt) { ({ jobs: loadJobs, campus: loadCampus, programs: loadPrograms, training: loadTraining, home: renderHomeNow })[rt.dataset.retry]?.(); return }
+    if (rt) { ({ jobs: loadJobs, campus: loadCampus, programs: loadPrograms, training: loadTraining, home: renderHomeNow, recs: renderRecs })[rt.dataset.retry]?.(); return }
+    // 요약 지표·맞춤 추천: 누르면 해당 목록으로, 조건에 맞는 거르기 적용
+    const sum = e.target.closest('[data-sum]');
+    if (sum) { const k = sum.dataset.sum;
+      if (k === 'campus') { scrollToTarget('#campusPanel'); return }
+      if (k === 'fav' && !saved.length) { navigateTo('guide', '#groupPanel'); return }
+      jobBoard.tab = k === 'all' ? '' : k; jobBoard.all = false; drawJobs(); scrollToTarget('#jobsPanel'); return }
+    const jt = e.target.closest('[data-jobs-tab]');
+    if (jt) { jobBoard.tab = jt.dataset.jobsTab; jobBoard.all = false; drawJobs(); scrollToTarget('#jobsPanel'); return }
+    const rtab = e.target.closest('[data-rectab]');
+    if (rtab) { setRecTab(rtab.dataset.rectab); return }
+    const mr = e.target.closest('[data-myrec]');
+    if (mr) { if (!saved.length) { navigateTo('guide', '#groupPanel'); return } setRecTab(mr.dataset.myrec); navigateTo('links', '#recPanel'); return }
     if (e.target.closest('#jobReset')) { state.jobKey = 'jobS'; state.jobAll = false; $('#jobSearch').value = ''; renderJobs(); return }
-    if (e.target.closest('#jobsReset,[data-jobs-reset]')) { ['#jobsType', '#jobsArea', '#jobsGroup'].forEach(id => $(id).value = ''); $('#jobsQuery').value = ''; jobBoard.all = false; drawJobs(); linksContext(); return }
+    if (e.target.closest('#jobsReset,[data-jobs-reset]')) { ['#jobsType', '#jobsArea', '#jobsGroup'].forEach(id => $(id).value = ''); $('#jobsQuery').value = ''; jobBoard.tab = ''; jobBoard.all = false; drawJobs(); linksContext(); return }
     if (e.target.closest('#trainingReset')) { $('#trainingArea1').value = DEFAULT_AREA1; fillArea2(DEFAULT_AREA2); $('#trainingGroup').value = ''; $('#trainingQuery').value = ''; loadTraining(); return }
     if (e.target.closest('#linksContextClear')) { $('#jobsGroup').value = ''; $('#trainingGroup').value = ''; drawJobs(); loadTraining(); return }
     // 터치 화면: 그래프 막대를 누르면 상세 수치 (마우스는 올리기만 해도 보인다)
@@ -1098,7 +1250,6 @@ function bindEvents() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip() });
   // 스크롤: 키보드로 고른 막대면 상세 수치가 따라가고, 마우스로 띄운 것은 닫는다 (다음 마우스 움직임에 다시 뜬다)
   window.addEventListener('scroll', () => { const f = document.activeElement; if (tipEl && !tipEl.hidden && f && f.matches('[data-tip]')) showTip(f); else hideTip() }, { passive: true });
-  $('#savedNav').onclick = $('#homeSavedGo').onclick = () => navigateTo('guide', '#savedPanel');
   $('#caseQuery').oninput = renderCases;
   $('#caseCompany').onchange = renderCases;
   $('#caseYear').onchange = renderCases;
@@ -1152,6 +1303,8 @@ async function init() {
   if (!deptOf(state.dept)) state.dept = deptOf(DEFAULT_DEPT) ? DEFAULT_DEPT : D.depts[0].dept;
   fillDeptSelect($('#deptSel')); fillDeptSelect($('#guideDept'));
   fillIcons(); fillGroupSelects();
+  const headerH = () => document.documentElement.style.setProperty('--header-h', $('header').offsetHeight + 'px');
+  headerH(); addEventListener('resize', headerH);
   bindEvents();
   renderDept(); renderPaths(); renderGuide(); renderSpec(); fillDeptSelect($('#homeDept')); renderHome(); fillStats(); renderSaved(); renderHomeNow(); renderPostBoard();
   $('#appStatus').hidden = true;
