@@ -19,6 +19,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(ROOT, "frontend", "data")
 
+# 화면에 보일 학과 이름 (원본 자료의 이름 → 지금 이름). 원본(school_stats.json, 가상 졸업생 엑셀)은 그대로 두고
+# 화면용 자료를 만들 때만 바꾼다. 화면(app.js DEPT_ALIAS)도 예전 이름으로 저장된 선택을 새 이름으로 옮긴다.
+DEPT_RENAME = {"데이터과학부(수학과+응용통계학과)": "AI데이터과학부"}
+
 # 엑셀 머리글 → 화면 코드에서 쓰는 이름. 엑셀 열 순서가 바뀌어도 머리글 글자만 같으면 된다.
 GRADUATE_COLUMNS = {
     "가상 ID": "id",
@@ -89,6 +93,8 @@ def find_graduates_xlsx():
 
 def build_stats():
     s = load_json("school_stats.json")
+    for d in s.get("depts", []):
+        d["dept"] = DEPT_RENAME.get(d.get("dept"), d.get("dept"))
     for key in ["meta", "deptColumns", "deptYears", "depts", "toeic", "spec", *STATS_LISTS]:
         if key not in s:
             raise DataError(f"school_stats.json 에 '{key}' 항목이 없습니다.")
@@ -178,6 +184,7 @@ def build_graduates(stats):
         if all(v is None or str(v).strip() == "" for v in raw):
             continue  # 빈 줄
         r = {k: clean(raw[i]) if i < len(raw) else None for k, i in idx.items()}
+        r["dept"] = DEPT_RENAME.get(r["dept"], r["dept"])
         where = f"엑셀 {n}행({r['id']})"
         if not r["id"]:
             raise DataError(f"엑셀 {n}행: 가상 ID 가 비어 있습니다.")

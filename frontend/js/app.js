@@ -13,6 +13,7 @@ const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', g
 const TYPES = [['4대보험 취업', '--s1'], ['프리랜서', '--s2'], ['1인 창업', '--s3'], ['개인 창작', '--s4'], ['해외 취업', '--s5']];
 const FAV_KEY = 'sunbae-eodiga.saved-jobs.v1';
 const DEFAULT_DEPT = '컴퓨터SW';
+const DEPT_ALIAS = { '데이터과학부(수학과+응용통계학과)': 'AI데이터과학부' };   // 이름이 바뀐 학과 (backend/build_data.py DEPT_RENAME 과 같게). 예전 이름으로 저장한 선택도 새 이름으로
 const DEFAULT_GROUP = 'it';
 
 /* ── 2. 공통 도구 ────────────────────────────────────────── */
@@ -124,7 +125,8 @@ let canPersist = true;
 let saved = [];
 try {
   const raw = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
-  if (Array.isArray(raw)) saved = raw.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && ['job', 'recommend', 'case'].includes(x.kind));
+  if (Array.isArray(raw)) saved = raw.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && ['job', 'recommend', 'case'].includes(x.kind))
+    .map(x => x.kind === 'case' && DEPT_ALIAS[x.dept] ? { ...x, dept: DEPT_ALIAS[x.dept], id: 'case:' + DEPT_ALIAS[x.dept] + ':' + x.name } : x);
 } catch (e) { canPersist = false; }
 const actualFav = (name, level = 'jobS') => ({ id: level + ':' + name, name, kind: 'job', level });
 const recFav = (name, group) => ({ id: 'rec:' + group + ':' + name, name, kind: 'recommend', group });
@@ -138,7 +140,7 @@ function star(item) {
 function savedLabel(item) {
   if (item.kind === 'case') return item.dept + ' · 가상 취업 사례';
   if (item.kind === 'recommend') return '추천 직무 · ' + (GROUPS.find(g => g.id === item.group)?.name || '직무 가이드');
-  return '진출 지도 · ' + ({ jobL: '대분류', jobM: '중분류', jobS: '소분류' }[item.level] || '직무');
+  return '진출 지도 · ' + (JOB_LEVEL[item.level] || '직무');
 }
 // 관심 직무 저장 버튼(글자 있는 것): 직무 가이드의 '이 분야 대표 직무'
 function saveBtn(item) {
@@ -254,8 +256,8 @@ function renderDept() {
   kpis($('#deptKpis'), [
     ['3년 합산 취업률', pct(p.r), diff(p.r, schoolPool)],
     [`최근 취업률 (${lastYear.label})`, pct(rate(last)), `취업대상 ${fmt(last[target])}명 중 ${fmt(emp(last))}명`],
-    ['3년 졸업생', fmt(p.g) + '명', `취업대상 ${fmt(p.t)}명`],
-    ['3년 취업자', fmt(p.e) + '명', `4대보험 취업 ${fmt(d.y.reduce((a, y) => a + y[COL['4대보험 취업']], 0))}명`]]);
+    ['최근 졸업생', fmt(p.g) + '명', `3개년 합산 · 취업대상 ${fmt(p.t)}명`],
+    ['최근 취업자', fmt(p.e) + '명', `3개년 합산 · 4대보험 취업 ${fmt(d.y.reduce((a, y) => a + y[COL['4대보험 취업']], 0))}명`]]);
   const small = d.y.some(y => y[target] < 10) || p.t < 30;
   $('#sampleChip').innerHTML = small ? '<span class="chip warn">인원이 적어 연도별 취업률 변동이 큽니다</span>' : '';
   document.querySelectorAll('[data-dept-name]').forEach(el => el.textContent = d.dept);
@@ -345,7 +347,7 @@ function renderPaths() {
   say('#salInsight', `가장 많은 급여 구간은 월 <b>${esc(topSal[0])}</b>(${share(topSal)})이고, 월 300만원 이상은 ${pct(over300 / PATH_TOTAL)}입니다.`);
   bars($('#salBars'), D.salary.map(withPct), { tip: tip() });
 }
-const JOB_LEVEL = { jobL: '대분류', jobM: '중분류', jobS: '소분류' };
+const JOB_LEVEL = { jobL: '직군', jobM: '세부 직군', jobS: '직무' };   // 고용 직업분류의 대·중·소분류 (이름이 '…직'으로 끝나는 큰 묶음 = 직군)
 // 툴팁의 'N위': 그래프에 그린 순서(검색·구간 순서)가 아니라 원래 목록 전체에서 값이 큰 순서. 목록에 없는 행(합계 '그 외')은 순위 없음
 const rankIn = (list, r) => list.some(x => x[0] === r[0]) ? [`${1 + list.filter(x => x[1] > r[1]).length}위`] : [];
 function renderJobs() {
@@ -355,14 +357,14 @@ function renderJobs() {
   const n = rows.length, lim = 12;
   if (!state.jobAll && !q) rows = rows.slice(0, lim);
   bars($('#jobBars'), rows, { favorite: n => actualFav(n, state.jobKey), tip: r => [`${fmt(r[1])}명`, [`직무 분류 인원 ${fmt(jobTotal)}명 중 ${pct(r[1] / jobTotal)}`, ...rankIn(D[state.jobKey], r).map(t => `${JOB_LEVEL[state.jobKey]} ${t}`)]],
-    empty: `'${esc(q)}'가 들어간 ${JOB_LEVEL[state.jobKey]} 직무가 없습니다. 다른 낱말로 검색하거나 초기화해 보세요.` });
+    empty: `'${esc(q)}'가 들어간 ${JOB_LEVEL[state.jobKey]}${state.jobKey === 'jobS' ? '가' : '이'} 없습니다. 다른 낱말로 검색하거나 초기화해 보세요.` });
   const mb = $('#jobMore'); mb.hidden = q || n <= lim; mb.textContent = state.jobAll ? '접기' : `전체 ${n}개 직무 보기`;
-  // 필터 상태와 초기화 (기본: 소분류, 검색 없음, 상위 12개)
+  // 필터 상태와 초기화 (기본: 직무(소분류), 검색 없음, 상위 12개)
   const changed = state.jobKey !== 'jobS' || q || state.jobAll;
   $('#jobFilterState').innerHTML = `<span>보기: <strong>${JOB_LEVEL[state.jobKey]}</strong>${q ? ` · 검색어 <strong>'${esc(q)}'</strong>` : ''} · <strong>${fmt(Math.min(rows.length, n))}</strong>개 표시 (전체 ${fmt(n)}개)</span>`
     + (changed ? `<button type="button" class="text-button" id="jobReset">${icon('reset')}초기화</button>` : '');
   const sum = all.reduce((a, r) => a + r[1], 0);
-  $('#jobInsight').innerHTML = all.length ? `${icon('info')}<span>${q ? `'${esc(q)}'가 들어간 ${JOB_LEVEL[state.jobKey]} 직무 ${fmt(all.length)}개에 ${fmt(sum)}명(${pct(sum / jobTotal)})이 취업했습니다. ` : ''}가장 많은 ${JOB_LEVEL[state.jobKey]} 직무는 <b>${esc(all[0][0])}</b>(${fmt(all[0][1])}명, ${pct(all[0][1] / jobTotal)})입니다.</span>` : '';
+  $('#jobInsight').innerHTML = all.length ? `${icon('info')}<span>${q ? `'${esc(q)}'가 들어간 ${JOB_LEVEL[state.jobKey]} ${fmt(all.length)}개에 ${fmt(sum)}명(${pct(sum / jobTotal)})이 취업했습니다. ` : ''}가장 많은 ${JOB_LEVEL[state.jobKey]} 직무는 <b>${esc(all[0][0])}</b>(${fmt(all[0][1])}명, ${pct(all[0][1] / jobTotal)})입니다.</span>` : '';
   $('#jobInsight').hidden = !all.length;
   $('#jobTotal').textContent = fmt(jobTotal);
   document.querySelectorAll('#jobSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state.jobKey));
@@ -1357,7 +1359,7 @@ async function init() {
       : '인터넷 연결을 확인한 뒤 다시 시도해 주세요.'}<br><button type="button" class="btn" onclick="location.reload()">${icon('reset')}다시 시도</button></div>`;
     return;
   }
-  state = { dept: store.get('dept') || DEFAULT_DEPT, group: store.get('group') || DEFAULT_GROUP, jobKey: 'jobS', jobAll: false, indAll: false };
+  state = { dept: DEPT_ALIAS[store.get('dept')] || store.get('dept') || DEFAULT_DEPT, group: store.get('group') || DEFAULT_GROUP, jobKey: 'jobS', jobAll: false, indAll: false };
   if (!deptOf(state.dept)) state.dept = deptOf(DEFAULT_DEPT) ? DEFAULT_DEPT : D.depts[0].dept;
   fillDeptSelect($('#deptSel')); fillDeptSelect($('#guideDept'));
   fillIcons(); fillGroupSelects();
