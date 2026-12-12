@@ -463,3 +463,13 @@ button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 
 .note.real-stories{margin:6px 0 0}
 .note.real-stories a{color:var(--accent);font-weight:600}
 @media(max-width:760px){.live-tools.jobs-tools{grid-template-columns:1fr 1fr}}
+
+/* 11. 취업 사이트 바로가기 (채용·취업지원 맨 아래). 칸 전체를 누르면 새 창으로 열린다 */
+.site-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.site-link{display:flex;flex-direction:column;gap:4px;padding:16px 44px 16px 18px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);text-decoration:none;position:relative}
+.site-link::after{content:"↗";position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--accent)}
+.site-link strong{font-size:16px;font-weight:normal;color:var(--accent)}
+.site-link span{font-size:13px;color:var(--muted)}
+.site-link:hover{border-color:var(--accent);background:var(--accent-soft)}
+.site-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:520px){.site-links{grid-template-columns:1fr}}
