@@ -9,9 +9,10 @@
 - frontend/data/work24.json  미리 받아 둔 목록. 배포 사이트에 인증키 환경변수가 없을 때 화면이 대신 보여준다
   ('고용24 · 12월 8일 기준' 표시). 키가 생기면 화면이 알아서 실시간(api/work24.py)으로 바뀐다.
     · 고용센터 프로그램: 지방고용노동청 7곳 × 오늘부터 30일
-    · 훈련과정: 시·도마다 시작일이 가까운 100개, 수원시는 전체, 전국은 100개
+    · 훈련과정: 전국·시·도마다 두 달을 1주씩 나눠 주마다 시작일이 가까운 15개씩(최대 135개), 수원시는 전체.
+      (시작일이 가까운 100개만 받으면 모두 같은 날 시작하는 과정이라, 하루만 지나도 화면에 보일 과정이 없어진다)
 
-- 고용24 호출: 프로그램 키 약 210번, 훈련과정 키 약 25번 (키마다 하루 1,000번까지).
+- 고용24 호출: 프로그램 키 약 210번, 훈련과정 키 약 160번 (키마다 하루 1,000번까지).
 - 자료가 오래되면 (특히 발표 전) 다시 실행하고 frontend/data/work24*.json 을 커밋·푸시한다.
 - 인증키는 저장소 맨 위 .env 에서 읽는다 (.env.example 참고).
 """
@@ -37,7 +38,7 @@ SIDO = [("11", "서울"), ("12", "전남광주"), ("26", "부산"), ("27", "대�
         ("36", "세종"), ("41", "경기"), ("43", "충북"), ("44", "충남"), ("47", "경북"), ("48", "경남"), ("50", "제주"),
         ("51", "강원"), ("52", "전북")]
 PROGRAM_DAYS = 30
-TRAINING_SIDO = (100, 1)      # 시·도마다 (한 번에 받는 수, 쪽수)
+TRAINING_WEEKLY = 15          # 전국·시·도: 주마다 받는 수
 TRAINING_FULL = {"41": "41110"}  # 전체를 받아 둘 시·군·구 (수원시)
 
 
@@ -51,6 +52,21 @@ def training_areas():
             subs = [[x["areaCd"], x["areaNm"]] for x in json.loads(r.read().decode("utf-8")).get("areaList", [])]
         out.append({"code": code, "name": name, "subs": sorted(subs, key=lambda s: s[1])})
         time.sleep(0.2)
+    return out
+
+
+def training_spread(area1):
+    """두 달(내일 ~ TRAINING_DAYS 일 뒤)을 1주씩 나눠 주마다 시작일이 가까운 과정을 받아 합친다. total 은 주별 전체 수의 합."""
+    out = None
+    for start in range(1, work24.TRAINING_DAYS + 1, 7):
+        part = work24.training(area1, "", "", TRAINING_WEEKLY, 1, start_day=start, end_day=min(start + 6, work24.TRAINING_DAYS))
+        if out is None:
+            out = part
+        else:
+            out["items"] += part["items"]
+            out["total"] += part["total"]
+        time.sleep(0.2)
+    out["spread"] = True   # 화면이 '주마다 고른 N개' 로 안내한다
     return out
 
 
@@ -75,9 +91,9 @@ def main():
     try:
         for o in offices:
             snap["programs"][o["code"]] = work24.programs(o["code"], PROGRAM_DAYS)
-        snap["training"][""] = work24.training("", "", "", 100, 1)
+        snap["training"][""] = training_spread("")
         for code, _ in SIDO:
-            snap["training"][code] = work24.training(code, "", "", *TRAINING_SIDO)
+            snap["training"][code] = training_spread(code)
         for a1, a2 in TRAINING_FULL.items():
             snap["training"][f"{a1}-{a2}"] = work24.training(a1, a2, "", 100, 20)
     except work24.Work24Error as e:

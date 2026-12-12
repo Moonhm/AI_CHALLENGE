@@ -24,6 +24,7 @@ import html as htmllib
 import json
 import re
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
@@ -193,14 +194,23 @@ def postings(today=None, first_pages=FIRST_PAGES, max_pages=MAX_PAGES):
         pages = list(ex.map(page, range(1, first_pages + 1)))
         while len(pages) < max_pages and pages[-1] and pages[-1][-1]["posted"] >= recent:   # 아직 최근 공고가 이어지면 더 받는다
             pages += list(ex.map(page, range(len(pages) + 1, min(len(pages) + 4, max_pages) + 1)))
-    seen, items = set(), []
-    for x in (x for p in pages for x in p):
-        key = f'{x["posted"]}|{x["company"]}|{x["title"]}'   # 공고 열쇠. 받는 사이 새 공고가 올라오면 쪽이 밀려 같은 공고가 두 번 나올 수 있다
-        if key in seen:
-            continue
-        seen.add(key)
-        if x["deadline"] >= str(today) or (not x["deadline"] and x["posted"] >= recent):
-            items.append({"key": key, **x, "url": VIEW_URL + x["id"]})
+    if not any(pages):   # 표는 있는데 줄을 하나도 못 읽음 = 화면 구조가 바뀜. 빈 목록을 성공으로 캐시하지 않게 실패로 알린다
+        raise CareerError("채용 목록에서 공고를 하나도 읽지 못했습니다 (화면 구조가 바뀌었을 수 있음)")
+    # 공고 열쇠 = 등록일|회사|제목 (공고ID 는 받을 때마다 바뀌어 못 쓴다). career.json 의 상세 내용을 이 열쇠로 붙인다.
+    # 받는 사이 새 공고가 올라오면 쪽이 밀려 앞 쪽의 공고가 다음 쪽에 다시 나온다 → 앞 쪽에서 이미 넣은 만큼은 건너뛴다.
+    # 같은 날 같은 회사가 같은 제목으로 둘 올리면 한 쪽 안에 두 번 나온다 → 두 번째는 '|2' 를 붙여 따로 센다.
+    seen, items = Counter(), []
+    for p in pages:
+        here = Counter()
+        for x in p:
+            base = f'{x["posted"]}|{x["company"]}|{x["title"]}'
+            here[base] += 1
+            if here[base] <= seen[base]:
+                continue
+            seen[base] = here[base]
+            key = base if here[base] == 1 else f"{base}|{here[base]}"
+            if x["deadline"] >= str(today) or (not x["deadline"] and x["posted"] >= recent):
+                items.append({"key": key, **x, "url": VIEW_URL + x["id"]})
     return {"updated": datetime.now(KST).strftime("%Y-%m-%dT%H:%M"), "source": LIST_URL, "pages": len(pages), "items": items}
 
 
@@ -271,7 +281,11 @@ def programs(today=None, max_pages=3):
 
 def handle(query=None):
     """query: parse_qs 결과. (HTTP 상태, 돌려줄 dict, 캐시 초) 를 돌려준다."""
-    kind = ((query or {}).get("kind") or [""])[0]
+    query = query or {}
+    kind = (query.get("kind") or [""])[0]
+    if set(query) - {"kind"} or kind not in ("", "programs") or len(query.get("kind", [])) > 1:
+        # 다른 값을 붙여 부르면 캐시를 건너뛰고 학교 서버를 매번 새로 읽게 되므로 받지 않는다
+        return 400, {"error": "kind 는 비우거나 programs 만 쓸 수 있습니다"}, 0
     try:
         return 200, programs() if kind == "programs" else postings(), CACHE_SECONDS
     except CareerError as e:

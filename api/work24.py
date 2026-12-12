@@ -15,7 +15,9 @@
   키는 Vercel 프로젝트 Settings → Environment Variables 에 넣는다 (README 'API 연결' 참고).
 - 미리보기(backend/server.py): 같은 handle() 을 불러 쓰고, 키는 저장소 맨 위 .env 파일에서 읽는다.
 - 키가 없어 이 함수가 503 을 돌려주면 화면은 미리 받아 둔 frontend/data/work24.json 을 쓴다 (backend/build_work24.py).
-- 고용24 키는 하루 1,000번까지 부를 수 있다. 응답을 Vercel 이 3시간 캐시하므로 방문자가 많아도 넘지 않는다.
+- 고용24 키는 하루 1,000번까지 부를 수 있다. 고용센터 프로그램은 한 번에 고용24 를 PROGRAM_DAYS(14)번 부르므로
+  12시간, 훈련과정(한 번에 1번)은 3시간 캐시한다. 프로그램 열쇠는 전국 + 청 7곳 = 8가지라 하루 약 8×14×2 = 224번,
+  훈련과정은 지역·검색어마다 1번씩 더 든다. 키를 넣은 뒤에는 고용24 마이페이지에서 사용량을 가끔 확인할 것.
 """
 import json
 import os
@@ -33,7 +35,8 @@ KST = timezone(timedelta(hours=9))
 PROGRAM_DAYS = 14
 TRAINING_DAYS = 60
 TRAINING_PAGE = 30
-CACHE_SECONDS = 3 * 3600
+CACHE_SECONDS = 3 * 3600            # 훈련과정
+PROGRAM_CACHE_SECONDS = 12 * 3600   # 고용센터 프로그램 (한 번에 14번 부르므로 더 길게)
 
 # 고용센터 관할 지방고용노동청 코드 (고용24 '고용지청/센터코드' 표, data/work24_centers.json). 수원고용센터는 경기청(18000)
 OFFICES = ("12010", "13000", "14010", "15000", "16000", "17000", "18000")
@@ -114,14 +117,16 @@ def programs(top="", n_days=PROGRAM_DAYS):
     return {"top": top, "from": str(days[0]), "to": str(days[-1]), "items": items}
 
 
-def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1, ncs=""):
+def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1, ncs="", start_day=1, end_day=TRAINING_DAYS):
+    """start_day~end_day: 오늘부터 며칠 뒤 사이에 시작하는 과정 (기본: 내일 ~ 두 달 뒤). 시작일이 가까운 순."""
     a1 = area1 if len(area1) == 2 and area1.isdigit() else ""
     a2 = area2 if a1 and len(area2) == 5 and area2.isdigit() and area2.startswith(a1) else ""
     ncs = ncs if ncs.isdigit() and len(ncs) in (2, 4, 6) else ""
     q = q.strip()[:30]
     today = datetime.now(KST).date()
     p = {"returnType": "JSON", "outType": "1", "pageNum": 1, "pageSize": page_size,
-         "srchTraStDt": (today + timedelta(days=1)).strftime("%Y%m%d"),  # 오늘 시작한 과정은 신청이 끝났으므로 내일부터 "srchTraEndDt": (today + timedelta(days=TRAINING_DAYS)).strftime("%Y%m%d"),
+         "srchTraStDt": (today + timedelta(days=start_day)).strftime("%Y%m%d"),  # 오늘 시작한 과정은 신청이 끝났으므로 내일부터
+         "srchTraEndDt": (today + timedelta(days=end_day)).strftime("%Y%m%d"),   # 두 달 안에 시작하는 과정만
          "sort": "ASC", "sortCol": "2"}
     if a1:
         p["srchTraArea1"] = a1
@@ -169,7 +174,7 @@ def handle(query):
     kind = arg("kind")
     try:
         if kind == "programs":
-            return 200, programs(arg("top")), CACHE_SECONDS
+            return 200, programs(arg("top")), PROGRAM_CACHE_SECONDS
         if kind == "training":
             return 200, training(arg("area1"), arg("area2"), arg("q"), ncs=arg("ncs")), CACHE_SECONDS
         return 400, {"error": "kind 는 programs 또는 training 이어야 합니다"}, 0

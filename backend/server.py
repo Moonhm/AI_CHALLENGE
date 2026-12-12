@@ -74,8 +74,20 @@ def api_health(_req):
     return out
 
 
+_work24 = {}   # 요청 주소(정렬한 파라미터) → (받은 시각, 캐시 초, 응답). 배포 사이트의 Vercel 캐시처럼 고용24 하루 사용량을 아낀다
+
+
 def api_work24(req):
-    status, body, _cache = work24.handle(parse_qs(urlparse(req.path).query))
+    query = parse_qs(urlparse(req.path).query)
+    key = tuple(sorted((k, tuple(v)) for k, v in query.items()))
+    at, ttl, body = _work24.get(key, (0, 0, None))
+    if body is not None and time.time() - at <= ttl:
+        return 200, body
+    status, body, cache = work24.handle(query)
+    if status == 200 and cache:
+        if len(_work24) > 200:   # 검색어마다 쌓이므로 너무 많아지면 비운다
+            _work24.clear()
+        _work24[key] = (time.time(), cache, body)
     return status, body
 
 
