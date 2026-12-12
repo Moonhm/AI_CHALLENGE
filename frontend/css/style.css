@@ -85,7 +85,10 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 label.lbl,.lbl{font-size:13px;color:var(--muted);font-weight:600;display:block;margin-bottom:5px}
 select,input[type=search],input[type=text],input[type=number],textarea{font:inherit;font-size:15px;min-height:42px;padding:8px 11px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--fg);max-width:100%}
-select{min-width:240px;padding-right:30px}
+/* 선택 칸 화살표: 브라우저 기본 화살표는 칸 오른쪽 끝에 바짝 붙어 보여서, 직접 그린 화살표를 오른쪽에서 14px 띄워 둔다 */
+select{min-width:240px;padding-right:44px;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a6573' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:16px 16px;cursor:pointer}
+select::-ms-expand{display:none}
+select:hover{border-color:var(--accent)}
 input::placeholder,textarea::placeholder{color:#7b8591}
 [aria-invalid="true"]{border-color:var(--danger)!important}
 .field-error{display:block;font-size:13px;color:var(--danger);margin-top:5px}
@@ -319,6 +322,7 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
   .trust-item+.trust-item{border-left:0;border-top:1px solid var(--line)}
   .trust-item{padding:14px 16px}
   select{min-width:0;width:100%}
+  .live-tools select,.case-tools select{padding-right:34px;background-position:right 11px center}
   .controls>div{width:100%}
   .btn{min-height:44px}
   .chips button,.seg button{min-height:42px}
@@ -367,7 +371,7 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 @media(max-width:760px){.pgm-grid{grid-template-columns:1fr}}
 .live-tools{display:grid;grid-template-columns:minmax(110px,1fr) minmax(130px,1.2fr) minmax(180px,2fr) auto;align-items:end;gap:12px;margin:14px 0 0;padding:14px;background:#f6f7f9;border:1px solid var(--line);border-radius:4px}
 .live-tools.two{grid-template-columns:minmax(0,300px) minmax(0,260px)}
-.live-tools select:disabled{color:var(--muted);background:var(--sunk)}
+.live-tools select:disabled{color:var(--muted);background-color:var(--sunk);cursor:default}
 .live-tools select,.live-tools input{width:100%;min-width:0;height:40px;font-size:14px}
 .live-tools .btn{height:40px;white-space:nowrap}
 .live-count{font-size:13px;color:var(--muted);margin:14px 0 2px}
