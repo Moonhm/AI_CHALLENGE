@@ -465,4 +465,6 @@ button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 
 .job-why{margin-top:6px}
 .job-why span.fav{background:#fff6d6;color:#7a5c00}
 .jobs-links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.note.real-stories{margin:6px 0 0}
+.note.real-stories a{color:var(--accent);font-weight:600}
 @media(max-width:760px){.live-tools.jobs-tools{grid-template-columns:1fr 1fr}}
