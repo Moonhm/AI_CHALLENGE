@@ -51,7 +51,7 @@
 <main class="wrap">
 <p id="appStatus" class="note" role="status">자료를 불러오는 중입니다…</p>
 
-<!-- 0. 홈: 첫 화면 → 목적별 카드 4개 → 데이터 신뢰 영역 → 지금 지원·신청할 수 있는 것 → 내 관심 직무 → 자료 출처
+<!-- 0. 홈: 첫 화면 → 목적별 카드 4개 → 지금 지원·신청할 수 있는 것 → 내 관심 직무 → 데이터 신뢰 영역 → 자료 출처
      아이콘은 <span data-icon="이름"> 자리에 app.js 의 ICONS(SVG)를 넣는다 -->
 <section class="view" id="v-home" hidden>
   <div class="hero">
@@ -75,13 +75,6 @@
     </div>
   </div>
 
-  <!-- 데이터 신뢰 영역: 숫자는 모두 data/*.json 에서 계산 (app.js renderHome). 가상 데이터는 따로 표시 -->
-  <div class="home-section" aria-labelledby="trustTitle">
-    <h2 class="section-title" id="trustTitle">이 서비스가 쓰는 데이터</h2>
-    <div class="trust" id="trustStats"></div>
-    <p class="virtual-note"><span class="chip warn">가상 데이터</span><span>학과 현황의 '선배들의 취업 준비 사례', 직무 가이드의 준비 로드맵·스펙 진단은 시연용 가상 졸업생 사례 <span data-stat="casesTotal">840</span>건으로 만들었습니다. 실제 졸업생 정보가 아닙니다.</span></p>
-  </div>
-
   <!-- 지금 지원·신청할 수 있어요: 수원대 채용정보·교내 프로그램 중 마감이 가까운 것 4개씩 (app.js renderHomeNow) -->
   <div class="home-section">
     <h2 class="section-title">지금 지원·신청할 수 있어요</h2>
@@ -101,6 +94,13 @@
     <div class="headrow"><h2>내 관심 직무</h2><button class="text-button" type="button" id="homeSavedGo">즐겨찾기 전체 보기<span data-icon="arrow"></span></button></div>
     <div id="homeSavedList"></div>
   </div>
+  <!-- 데이터 신뢰 영역: 숫자는 모두 data/*.json 에서 계산 (app.js renderHome). 가상 데이터는 따로 표시 -->
+  <div class="home-section" aria-labelledby="trustTitle">
+    <h2 class="section-title" id="trustTitle">이 서비스가 쓰는 데이터</h2>
+    <div class="trust" id="trustStats"></div>
+    <p class="virtual-note"><span class="chip warn">가상 데이터</span><span>학과 현황의 '선배들의 취업 준비 사례', 직무 가이드의 준비 로드맵·스펙 진단은 시연용 가상 졸업생 사례 <span data-stat="casesTotal">840</span>건으로 만들었습니다. 실제 졸업생 정보가 아닙니다.</span></p>
+  </div>
+
   <section class="view sources">
     <div>
       <h2>자료 출처 및 이용 안내</h2>
