@@ -64,6 +64,15 @@
       </div>
     </div>
   </div>
+  <!-- 처음 온 사람 안내: '닫기'를 누르면 이 브라우저에서는 다시 안 나온다 (app.js initOnboard) -->
+  <div class="panel onboard" id="onboard" hidden>
+    <div class="headrow"><h2>처음이세요? 이렇게 써 보세요</h2><button type="button" class="text-button" id="onboardClose">닫기 ✕</button></div>
+    <ol class="onboard-steps">
+      <li><a href="#dept"><b>1</b><strong>내 학과 보기</strong><span>우리 학과 선배들의 취업률과 취업 준비 사례</span></a></li>
+      <li><a href="#guide"><b>2</b><strong>관심 직무 ☆ 저장</strong><span>직무 가이드에서 분야·관심사로 직무를 찾고 ☆, 준비 로드맵과 스펙 진단까지</span></a></li>
+      <li><a href="#links"><b>3</b><strong>맞춤 공고·과정 확인</strong><span>관심 직무에 맞는 채용공고·훈련과정, 마감일은 ☆로 저장해 캘린더에</span></a></li>
+    </ol>
+  </div>
   <div class="kpis" id="homeKpis"></div>
   <div class="home-section">
     <h2 class="section-title">취업정보 살펴보기</h2>
@@ -80,6 +89,13 @@
     <div class="row">
       <div class="panel now-panel"><div class="headrow"><h3>곧 마감되는 수원대 채용공고</h3><button type="button" class="text-button" data-go-view="links" data-go-target="#jobsPanel">전체 보기 →</button></div><div id="homeJobs" class="now-list"></div></div>
       <div class="panel now-panel"><div class="headrow"><h3>신청 중인 교내 취업 프로그램</h3><button type="button" class="text-button" data-go-view="links" data-go-target="#campusPanel">전체 보기 →</button></div><div id="homePrograms" class="now-list"></div></div>
+    </div>
+    <!-- 마감 알림판: 채용공고·교내 프로그램 옆 ☆로 저장한 것 (이 브라우저 localStorage, app.js renderPostBoard) -->
+    <div class="panel post-board-panel" id="postBoardPanel">
+      <div class="headrow"><h3>☆ 저장한 공고·프로그램 마감 <small id="postCount">0</small></h3>
+        <div class="post-tools"><button type="button" class="btn" id="postIcs" hidden>캘린더 파일(.ics)로 모두 받기</button><button type="button" class="text-button" id="postClear" hidden>마감된 것 지우기</button></div></div>
+      <div id="postBoard" class="now-list"></div>
+      <p class="note">이 브라우저에만 저장됩니다. 캘린더 파일을 열면 휴대폰·PC 캘린더에 마감일이 들어가고 하루 전에 알림이 옵니다.</p>
     </div>
   </div>
   <div class="panel saved-home">
@@ -235,6 +251,19 @@
     <div class="headrow"><h2>준비 로드맵</h2><span class="chip warn" id="roadmapChip">가상 사례 기반 · 실제 졸업생 아님</span></div>
     <div class="steps" id="steps"></div>
     <p class="note" id="roadmapNote"></p>
+  </div>
+  <!-- 내 스펙 진단: 학점·토익·자격증을 위에서 고른 분야의 가상 선배들과 비교 (app.js renderSpecCheck) -->
+  <div class="panel" id="specPanel">
+    <div class="headrow"><h2>내 스펙 진단</h2><span class="chip warn">가상 사례와 비교 · 참고용</span></div>
+    <p class="note">위에서 고른 <b id="specGroupName"></b> 분야로 간 가상 선배들과 비교합니다. 입력한 값은 이 브라우저에만 저장되고 어디에도 보내지 않습니다.</p>
+    <div class="live-tools spec-tools">
+      <div><label class="lbl" for="specGpa">학점 (4.5 만점)</label><input type="number" id="specGpa" min="0" max="4.5" step="0.01" inputmode="decimal" placeholder="예: 3.6"></div>
+      <div><label class="lbl" for="specToeic">토익</label><input type="number" id="specToeic" min="10" max="990" step="5" inputmode="numeric" placeholder="없으면 비워 두기"></div>
+      <div><label class="lbl" for="specOther">그 밖의 자격증</label><input type="text" id="specOther" maxlength="100" placeholder="쉼표로 구분 (예: 컴활 1급, 한국사 1급)"></div>
+    </div>
+    <p class="lbl spec-check-label">이 분야 선배들이 많이 딴 자격증 (가진 것에 체크)</p>
+    <div class="chips spec-certs" id="specCerts" role="group" aria-label="이 분야 선배들이 많이 딴 자격증"></div>
+    <div id="specResult" aria-live="polite"></div>
   </div>
   <div class="panel">
     <h2>수원대 취업자 평균 스펙 (참고)</h2>
