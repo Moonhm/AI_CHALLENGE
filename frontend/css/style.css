@@ -221,6 +221,39 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.loading::before{animation:spin .9s linear infinite}}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* 학과 현황 '선배들의 취업 준비 사례' (가상 졸업생 사례 카드·검색 도구, app.js renderCases) */
+.case-tools{display:grid;grid-template-columns:minmax(220px,2fr) minmax(130px,1fr) minmax(110px,.75fr) auto;align-items:end;gap:12px;margin:18px 0 12px;padding:14px;background:#f6f7f9;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.case-tools input,.case-tools select{width:100%;min-width:0;height:42px;font-size:14px}
+.case-tools .btn{height:42px}
+.case-count{font-size:13px;color:var(--muted);margin:0 0 12px}
+.case-count strong{color:var(--fg)}
+.case-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.case{border:1px solid var(--line);border-radius:var(--radius);padding:18px;background:var(--surface);min-width:0}
+.case .case-head h3{font-size:18px;line-height:1.4;margin:3px 0 8px;overflow-wrap:anywhere;letter-spacing:-.02em}
+.case-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.case .case-specs{display:grid;grid-template-columns:1fr 1fr;margin:15px 0;border:1px solid var(--line);background:#f8f9fa;border-radius:var(--radius-sm)}
+.case-specs>div{padding:10px 13px}
+.case-specs>div+div{border-left:1px solid var(--line)}
+.case-specs span{display:block;font-size:12.5px;color:var(--muted)}
+.case-specs b{font-size:17px}
+.case .case-creds{display:grid;grid-template-columns:90px minmax(0,1fr);gap:7px 10px;margin:12px 0;font-size:13.5px}
+.case dt{color:var(--muted)}
+.case dd{margin:0;overflow-wrap:anywhere}
+.case-activity{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}
+.case-activity h4{font-size:12.5px;color:var(--muted);margin:0 0 5px;font-weight:600}
+.case-activity strong{font-size:14px;display:block;line-height:1.5}
+.case-activity p{font-size:13.5px;line-height:1.7;margin:7px 0;color:var(--fg);overflow-wrap:anywhere}
+.case-result{margin:10px 0 0;padding:9px 11px;background:#f5f7fa;border-left:2px solid #9aafc1;font-size:13.5px;line-height:1.55;overflow-wrap:anywhere}
+.case-result span{margin-right:7px;color:var(--accent)}
+.case-empty{grid-column:1/-1;text-align:center;padding:30px;color:var(--muted);border:1px dashed var(--line-strong);border-radius:var(--radius)}
+@media(max-width:760px){
+  .case-grid{grid-template-columns:1fr}
+  .case-tools{grid-template-columns:1fr 1fr}
+  .case-tools>div:first-child{grid-column:1/-1}
+  .case-tools .btn{grid-column:1/-1;justify-self:end}
+  .case .case-specs b{font-size:16px}
+}
+
 /* 사례 카드·즐겨찾기 등 */
 .advisor textarea{display:block;width:100%;min-height:96px;padding:12px;margin:12px 0;resize:vertical}
 .rec{border-top:1px solid var(--line);padding:14px 0}
