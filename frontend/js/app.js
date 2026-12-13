@@ -309,7 +309,7 @@ function renderDept() {
     ['최근 취업자', fmt(p.e) + '명', `3개년 합산 · 4대보험 취업 ${fmt(d.y.reduce((a, y) => a + y[COL['4대보험 취업']], 0))}명`]]);
   const small = d.y.some(y => y[target] < 10) || p.t < 30;
   $('#sampleChip').innerHTML = (small ? '<span class="chip warn">인원이 적어 연도별 취업률 변동이 큽니다</span>' : '')
-    + (d.merged ? `<span class="chip info">${d.merged.map(esc).join('·')} 두 학과의 평균 (인원이 소수로 나올 수 있음)</span>` : '');
+    + (d.merged ? `<span class="chip info">${d.merged.map(esc).join('·')} 두 학과의 평균 (반올림)</span>` : '');
   document.querySelectorAll('[data-dept-name]').forEach(el => el.textContent = d.dept);
   // 핵심 인사이트: 학교 평균과의 차이, 최근 공시의 취업자/대상자와 전년 대비 변화 (모두 stats.json 에서 계산)
   const lastR = rate(last), prev = d.y[d.y.length - 2], prevR = prev ? rate(prev) : null;

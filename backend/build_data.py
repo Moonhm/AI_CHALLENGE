@@ -11,6 +11,7 @@ frontend/data/ 의 파일은 이 스크립트가 만드는 결과물이므로 �
 """
 import glob
 import json
+import math
 import os
 import sys
 import unicodedata
@@ -23,7 +24,7 @@ OUT = os.path.join(ROOT, "frontend", "data")
 # 화면용 자료를 만들 때만 바꾼다. 화면(app.js DEPT_ALIAS)도 예전 이름으로 저장된 선택을 새 이름으로 옮긴다.
 DEPT_RENAME = {"데이터과학부(수학과+응용통계학과)": "AI데이터과학부", "바이오싸이언스": "바이오사이언스"}
 # 하나로 합쳐 보여줄 학과 (원본 이름 → 합칠 학과). 원본은 그대로 두고 화면용 자료만 합친다 (app.js DEPT_ALIAS 에도 넣는다).
-# 학과 화면의 취업 숫자는 해마다 칸별로 두 학과의 평균이라 19.5명처럼 소수가 될 수 있다 (2026-12 요청).
+# 학과 화면의 취업 숫자는 해마다 두 학과의 평균을 정수로 반올림한 것 (2026-12 요청, merge_row).
 # 학교 전체 숫자(학교 평균 취업률·취업자 합계·학과 수)는 합치기 전 원본으로 계산해 schoolY·schoolDeptCount 로 따로 넣는다.
 # 가상 졸업생 사례는 합칠 학과로 옮긴다.
 DEPT_MERGE = {"행정학과(야간)": "행정학과"}
@@ -96,6 +97,21 @@ def find_graduates_xlsx():
     raise DataError("data/ 폴더에 이름에 '가상졸업생'이 들어간 엑셀 파일이 없습니다.")
 
 
+def merge_row(ya, yb):
+    """두 학과의 한 해 숫자 → 평균을 정수로 반올림 (.5 는 올림).
+    졸업자·취업대상자는 그대로 반올림하고, 취업 형태 칸들은 '취업자 합계'를 먼저 반올림한 뒤 그 합이 되도록 나눈다
+    (칸마다 따로 반올림하면 12.5+0.5 가 13+1=14 가 되어 취업자·취업률이 부풀기 때문). 나눌 때는 모두 내림한 뒤
+    소수점 아래가 큰 칸부터 1씩 더한다 (같으면 원래 숫자가 큰 칸부터)."""
+    half_up = lambda v: math.floor(v + 0.5)
+    avg = [(x + z) / 2 for x, z in zip(ya, yb)]
+    head, emp = [half_up(v) for v in avg[:2]], avg[2:]
+    cells = [math.floor(v) for v in emp]
+    order = sorted(range(len(emp)), key=lambda i: (emp[i] - cells[i], emp[i]), reverse=True)
+    for i in order[:half_up(sum(emp)) - sum(cells)]:
+        cells[i] += 1
+    return head + cells
+
+
 def build_stats():
     s = load_json("school_stats.json")
     for d in s.get("depts", []):
@@ -142,14 +158,13 @@ def build_stats():
     # 학교 전체 합계는 합치기 전 원본으로 (화면 app.js 의 schoolY)
     s["schoolY"] = [[sum(d["y"][k][i] for d in s["depts"]) for i in range(ncol)] for k in range(nyear)]
     s["schoolDeptCount"] = len(s["depts"])
-    num = lambda v: int(v) if float(v).is_integer() else v   # 평균이 정수면 정수로
     for src, dst in DEPT_MERGE.items():
         a = next((d for d in s["depts"] if d["dept"] == dst), None)
         b = next((d for d in s["depts"] if d["dept"] == src), None)
         if not a or not b:
             warnings.append(f"합칠 학과 '{src}' → '{dst}' 중 school_stats.json 에 없는 학과가 있어 합치지 않았습니다.")
             continue
-        a["y"] = [[num((x + z) / 2) for x, z in zip(ya, yb)] for ya, yb in zip(a["y"], b["y"])]
+        a["y"] = [merge_row(ya, yb) for ya, yb in zip(a["y"], b["y"])]
         a["merged"] = [dst, src]   # 화면에 '두 학과의 평균' 안내
         s["depts"].remove(b)
     return s
