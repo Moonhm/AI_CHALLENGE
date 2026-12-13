@@ -13,7 +13,7 @@ const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', g
 const TYPES = [['4대보험 취업', '--s1'], ['프리랜서', '--s2'], ['1인 창업', '--s3'], ['개인 창작', '--s4'], ['해외 취업', '--s5']];
 const FAV_KEY = 'sunbae-eodiga.saved-jobs.v1';
 const DEFAULT_DEPT = '컴퓨터SW';
-const DEPT_ALIAS = { '데이터과학부(수학과+응용통계학과)': 'AI데이터과학부', '바이오싸이언스': '바이오사이언스' };   // 이름이 바뀐 학과 (backend/build_data.py DEPT_RENAME 과 같게). 예전 이름으로 저장한 선택도 새 이름으로
+const DEPT_ALIAS = { '데이터과학부(수학과+응용통계학과)': 'AI데이터과학부', '바이오싸이언스': '바이오사이언스', '행정학과(야간)': '행정학과' };   // 이름이 바뀐 학과 (backend/build_data.py DEPT_RENAME 과 같게). 예전 이름으로 저장한 선택도 새 이름으로
 const DEFAULT_GROUP = 'it';
 
 /* ── 2. 공통 도구 ────────────────────────────────────────── */
@@ -107,7 +107,8 @@ async function loadData() {
 
   COL = Object.fromEntries(D.deptColumns.map((n, i) => [n, i]));
   EMP_COLS = D.deptColumns.filter(n => n !== '졸업자' && n !== '취업대상자').map(n => COL[n]);
-  schoolY = D.deptYears.map((_, k) => {
+  // 학교 전체: build_data.py 가 합치기 전 원본으로 계산한 schoolY (행정학과처럼 합친 학과는 학과 화면만 평균). 없으면 학과 합
+  schoolY = D.schoolY || D.deptYears.map((_, k) => {
     const s = D.deptColumns.map(() => 0);
     D.depts.forEach(d => d.y[k].forEach((v, i) => s[i] += v));
     return s;
@@ -274,7 +275,7 @@ function fillStats() {
   const text = {
     pathTotal: fmt(PATH_TOTAL),
     jobTotal: fmt(jobTotal),
-    deptEmpTotal: fmt(D.depts.reduce((a, d) => a + d.y.reduce((b, y) => b + emp(y), 0), 0)),
+    deptEmpTotal: fmt(schoolY.reduce((a, y) => a + emp(y), 0)),
     casesTotal: fmt(SIM.length),
     casesPerDept: lo === hi ? String(lo) : `${lo}~${hi}`,
     pathChip: '수원대 전체 · ' + D.meta.pathPeriod,
@@ -290,7 +291,7 @@ function renderHome() {
   const notes = D.deptYears.map(y => y.note.replace(/\s*졸업$/, ''));   // 예: '21.8·22.2'
   const span = `${notes[0].split('·')[0]}~${notes[notes.length - 1].split('·').pop()} 졸업생`;
   $('#trustStats').innerHTML = [
-    ['수원대 취업 통계 (대학 공시)', `${D.depts.length}개 학과·전공`, `3개년 합산 취업률 <b>${pct(schoolPool)}</b>`, `출처: 대학 공시 취업현황 · ${D.meta.deptPeriod}`],
+    ['수원대 취업 통계 (대학 공시)', `${D.schoolDeptCount || D.depts.length}개 학과·전공`, `3개년 합산 취업률 <b>${pct(schoolPool)}</b>`, `출처: 대학 공시 취업현황 · ${D.meta.deptPeriod}`],
     ['3개년 취업 데이터', `취업자 ${fmt(employed)}명`, `취업대상자 ${fmt(target)}명 · ${span}`, '건강보험·국세 DB 연계, 각 공시연도 전년 12월 31일 기준'],
     ['학교 전체 분석 대상자', `${fmt(PATH_TOTAL)}명`, '기업 유형·산업·직무·근무 지역·급여', `출처: 취업현황자료 · ${D.meta.pathPeriod} · <a href="#paths">진출 지도 보기</a>`],
     ['외부 데이터 연계', '고용24 Open API', '고용센터 프로그램·국민내일배움카드 훈련과정 + 수원대 진로취업 포털 채용공고·교내 프로그램', '실시간 연결, 연결이 안 되면 미리 받아 둔 자료 (받은 날 표시)'],
@@ -307,7 +308,8 @@ function renderDept() {
     ['최근 졸업생', fmt(p.g) + '명', `3개년 합산 · 취업대상 ${fmt(p.t)}명`],
     ['최근 취업자', fmt(p.e) + '명', `3개년 합산 · 4대보험 취업 ${fmt(d.y.reduce((a, y) => a + y[COL['4대보험 취업']], 0))}명`]]);
   const small = d.y.some(y => y[target] < 10) || p.t < 30;
-  $('#sampleChip').innerHTML = small ? '<span class="chip warn">인원이 적어 연도별 취업률 변동이 큽니다</span>' : '';
+  $('#sampleChip').innerHTML = (small ? '<span class="chip warn">인원이 적어 연도별 취업률 변동이 큽니다</span>' : '')
+    + (d.merged ? `<span class="chip info">${d.merged.map(esc).join('·')} 두 학과의 평균 (인원이 소수로 나올 수 있음)</span>` : '');
   document.querySelectorAll('[data-dept-name]').forEach(el => el.textContent = d.dept);
   // 핵심 인사이트: 학교 평균과의 차이, 최근 공시의 취업자/대상자와 전년 대비 변화 (모두 stats.json 에서 계산)
   const lastR = rate(last), prev = d.y[d.y.length - 2], prevR = prev ? rate(prev) : null;

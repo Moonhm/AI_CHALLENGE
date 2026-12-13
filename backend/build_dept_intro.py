@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "backend"))
-from build_data import DEPT_RENAME  # noqa: E402  화면에 보이는 학과 이름으로 맞춘다
+from build_data import DEPT_MERGE, DEPT_RENAME  # noqa: E402  화면에 보이는 학과 이름으로 맞춘다 (합친 학과는 빠짐)
 
 PAGES = os.path.join(ROOT, "data", "dept_pages.json")
 STATS = os.path.join(ROOT, "data", "school_stats.json")
@@ -44,6 +44,7 @@ def fetch(menuno):
 
 def text(s):
     s = re.sub(r"<br\s*/?>", "\n", s)
+    s = re.sub(r"<[a-zA-Z/][^>]*$", "", s)   # 끝에 닫히지 않은 태그 조각이 있으면 버린다 ('<그린카 …>' 같은 본문 꺾쇠는 그대로)
     s = htmllib.unescape(re.sub(r"<[^>]+>", " ", s))
     return re.sub(r"[ \t ]+", " ", s).strip()
 
@@ -61,7 +62,9 @@ def parse(page):
     crumbs = [c.strip() for c in re.search(r"<title>(.*?)</title>", t, re.S).group(1).split(">")]
     name = crumbs[-2] if crumbs[-1] == "학과소개" and len(crumbs) > 1 else crumbs[-1]
     out = {"name": name, "location": "", "tel": "", "videos": [], "sections": []}
-    end = t.find('id="conttop"')   # 본문 끝 ('본문 상단으로' 버튼). 여기서 자르지 않으면 마지막 칸에 아래 만족도 조사·바닥글이 섞인다
+    # 본문 끝 = '본문 상단으로' 버튼 <a href="#" id="conttop">. 여기서 자르지 않으면 마지막 칸에 아래 만족도 조사·바닥글이 섞인다.
+    # 버튼 태그가 시작하는 '<' 앞에서 자른다 (id 에서 자르면 '<a href="#"' 가 마지막 칸 글에 남는다)
+    end = t.rfind("<", 0, t.find('id="conttop"')) if 'id="conttop"' in t else -1
     for inner in re.split(r'<div class="college_inner">', t[:end] if end > 0 else t)[1:]:
         m = re.search(r'<div class="title">(.*?)</div>', inner, re.S)
         if not m:
@@ -89,7 +92,7 @@ def main():
     with open(PAGES, encoding="utf-8") as f:
         pages = json.load(f)["pages"]
     with open(STATS, encoding="utf-8") as f:
-        known = {DEPT_RENAME.get(d["dept"], d["dept"]) for d in json.load(f)["depts"]}
+        known = {DEPT_RENAME.get(d["dept"], d["dept"]) for d in json.load(f)["depts"]} - set(DEPT_MERGE)
     for n in sorted(set(pages) - known):
         print(f"경고: dept_pages.json 의 '{n}' 은 school_stats.json 에 없는 학과 이름입니다 (화면에 안 나옴)")
     for n in sorted(known - set(pages)):

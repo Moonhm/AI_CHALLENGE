@@ -22,6 +22,11 @@ OUT = os.path.join(ROOT, "frontend", "data")
 # 화면에 보일 학과 이름 (원본 자료의 이름 → 지금 이름). 원본(school_stats.json, 가상 졸업생 엑셀)은 그대로 두고
 # 화면용 자료를 만들 때만 바꾼다. 화면(app.js DEPT_ALIAS)도 예전 이름으로 저장된 선택을 새 이름으로 옮긴다.
 DEPT_RENAME = {"데이터과학부(수학과+응용통계학과)": "AI데이터과학부", "바이오싸이언스": "바이오사이언스"}
+# 하나로 합쳐 보여줄 학과 (원본 이름 → 합칠 학과). 원본은 그대로 두고 화면용 자료만 합친다 (app.js DEPT_ALIAS 에도 넣는다).
+# 학과 화면의 취업 숫자는 해마다 칸별로 두 학과의 평균이라 19.5명처럼 소수가 될 수 있다 (2026-12 요청).
+# 학교 전체 숫자(학교 평균 취업률·취업자 합계·학과 수)는 합치기 전 원본으로 계산해 schoolY·schoolDeptCount 로 따로 넣는다.
+# 가상 졸업생 사례는 합칠 학과로 옮긴다.
+DEPT_MERGE = {"행정학과(야간)": "행정학과"}
 
 # 엑셀 머리글 → 화면 코드에서 쓰는 이름. 엑셀 열 순서가 바뀌어도 머리글 글자만 같으면 된다.
 GRADUATE_COLUMNS = {
@@ -134,6 +139,19 @@ def build_stats():
     for need in ["보유(%)", "평균", "중앙값"]:
         if need not in toeic_names:
             raise DataError(f"school_stats.json toeic 에 '{need}' 줄이 필요합니다.")
+    # 학교 전체 합계는 합치기 전 원본으로 (화면 app.js 의 schoolY)
+    s["schoolY"] = [[sum(d["y"][k][i] for d in s["depts"]) for i in range(ncol)] for k in range(nyear)]
+    s["schoolDeptCount"] = len(s["depts"])
+    num = lambda v: int(v) if float(v).is_integer() else v   # 평균이 정수면 정수로
+    for src, dst in DEPT_MERGE.items():
+        a = next((d for d in s["depts"] if d["dept"] == dst), None)
+        b = next((d for d in s["depts"] if d["dept"] == src), None)
+        if not a or not b:
+            warnings.append(f"합칠 학과 '{src}' → '{dst}' 중 school_stats.json 에 없는 학과가 있어 합치지 않았습니다.")
+            continue
+        a["y"] = [[num((x + z) / 2) for x, z in zip(ya, yb)] for ya, yb in zip(a["y"], b["y"])]
+        a["merged"] = [dst, src]   # 화면에 '두 학과의 평균' 안내
+        s["depts"].remove(b)
     return s
 
 
@@ -185,6 +203,7 @@ def build_graduates(stats):
             continue  # 빈 줄
         r = {k: clean(raw[i]) if i < len(raw) else None for k, i in idx.items()}
         r["dept"] = DEPT_RENAME.get(r["dept"], r["dept"])
+        r["dept"] = DEPT_MERGE.get(r["dept"], r["dept"])
         where = f"엑셀 {n}행({r['id']})"
         if not r["id"]:
             raise DataError(f"엑셀 {n}행: 가상 ID 가 비어 있습니다.")
