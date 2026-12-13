@@ -70,7 +70,13 @@ def _call(path, params, key_name):
         if err:  # 키가 틀리면 <GO24><error>신청하신 OpenApi 서비스가 존재하지 않습니다</error>
             raise Work24Error("고용24 오류: " + err)
         return root
-    return json.loads(text)
+    d = json.loads(text)
+    if isinstance(d, dict) and d.get("error"):   # JSON 으로 온 오류 (훈련과정은 JSON). 예전에는 '0건'으로 보고 캐시·저장했다
+        err = str(d["error"]).strip()
+        if err.startswith("정보가 존재하지 않습니다"):
+            return {}
+        raise Work24Error("고용24 오류: " + err)
+    return d
 
 
 def _ymd(s):
@@ -168,16 +174,40 @@ def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1, ncs="",
     return {"area1": a1, "area2": a2, "q": q, "ncs": ncs, "total": int(total) if total.isdigit() else len(items), "items": items}
 
 
+ALLOWED = {"programs": {"kind", "top"}, "training": {"kind", "area1", "area2", "q", "ncs"}}
+
+
+def normalize(query):
+    """요청 파라미터 → ((kind, 인자들), None) 또는 (None, 오류 문구).
+    모르는 이름·틀린 값은 받지 않는다: 주소가 조금만 달라도(&_=1, top=x1 …) Vercel·미리보기 서버 캐시를 비켜 가
+    고용24 를 다시 부르게 되어 하루 사용량(1,000회)을 금방 쓴다. 미리보기 서버(backend/server.py)는 이 결과를 캐시 열쇠로 쓴다."""
+    kind = (query.get("kind") or [""])[0]
+    if kind not in ALLOWED:
+        return None, "kind 는 programs 또는 training 이어야 합니다"
+    if set(query) - ALLOWED[kind] or any(len(v) != 1 for v in query.values()):
+        return None, "알 수 없거나 두 번 들어간 파라미터가 있습니다 (programs: top / training: area1, area2, q, ncs)"
+    a = {k: v[0].strip() for k, v in query.items() if k != "kind"}
+    if kind == "programs":
+        top = a.get("top", "")
+        if top and top not in OFFICES:
+            return None, "top 은 지방고용노동청 코드여야 합니다"
+        return ("programs", top), None
+    a1, a2, q, ncs = (a.get(k, "") for k in ("area1", "area2", "q", "ncs"))
+    if ((a1 and not (len(a1) == 2 and a1.isdigit())) or (a2 and not (a1 and len(a2) == 5 and a2.isdigit() and a2.startswith(a1)))
+            or (ncs and not (ncs.isdigit() and len(ncs) in (2, 4, 6))) or len(q) > 30):
+        return None, "area1(시·도 2자리)·area2(시·군·구 5자리)·ncs(2·4·6자리) 코드나 검색어(30자 이하)가 올바르지 않습니다"
+    return ("training", a1, a2, q, ncs), None
+
+
 def handle(query):
-    """query: parse_qs 결과. (HTTP 상태, 돌려줄 dict, 캐시 초) 를 돌려준다."""
-    arg = lambda k, default="": (query.get(k) or [default])[0]
-    kind = arg("kind")
+    """query: parse_qs(…, keep_blank_values=True) 결과. (HTTP 상태, 돌려줄 dict, 캐시 초) 를 돌려준다."""
+    norm, err = normalize(query)
+    if err:
+        return 400, {"error": err}, 0
     try:
-        if kind == "programs":
-            return 200, programs(arg("top")), PROGRAM_CACHE_SECONDS
-        if kind == "training":
-            return 200, training(arg("area1"), arg("area2"), arg("q"), ncs=arg("ncs")), CACHE_SECONDS
-        return 400, {"error": "kind 는 programs 또는 training 이어야 합니다"}, 0
+        if norm[0] == "programs":
+            return 200, programs(norm[1]), PROGRAM_CACHE_SECONDS
+        return 200, training(*norm[1:4], ncs=norm[4]), CACHE_SECONDS
     except Work24Error as e:
         return 503, {"error": str(e)}, 0
     except Exception as e:
@@ -186,7 +216,7 @@ def handle(query):
 
 class handler(BaseHTTPRequestHandler):  # Vercel 이 찾는 이름 (소문자 handler)
     def do_GET(self):
-        status, body, max_age = handle(parse_qs(urlparse(self.path).query))
+        status, body, max_age = handle(parse_qs(urlparse(self.path).query, keep_blank_values=True))
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")

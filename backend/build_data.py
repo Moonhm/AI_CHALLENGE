@@ -131,7 +131,7 @@ def build_stats():
             raise DataError(f"school_stats.json depts 에 '{name}' 학과가 두 번 있습니다.")
         seen.add(name)
         y = d.get("y")
-        if not isinstance(y, list) or len(y) != nyear or any(len(r) != ncol for r in y):
+        if not isinstance(y, list) or len(y) != nyear or any(not isinstance(r, list) or len(r) != ncol for r in y):
             raise DataError(f"'{name}' 의 y 는 {nyear}줄 × {ncol}칸 숫자여야 합니다.")
         for k, r in enumerate(y):
             if any(not isinstance(v, int) or v < 0 for v in r):
@@ -143,7 +143,7 @@ def build_stats():
     for key in STATS_LISTS:
         names = set()
         for row in s[key]:
-            if len(row) != 2 or not isinstance(row[0], str) or not isinstance(row[1], (int, float)):
+            if not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str) or not isinstance(row[1], (int, float)):
                 raise DataError(f"school_stats.json {key} 의 각 줄은 [이름, 숫자] 여야 합니다: {row}")
             if row[0] in names:
                 raise DataError(f"school_stats.json {key} 에 '{row[0]}'이(가) 두 번 있습니다.")

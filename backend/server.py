@@ -74,37 +74,44 @@ def api_health(_req):
     return out
 
 
-_work24 = {}   # 요청 주소(정렬한 파라미터) → (받은 시각, 캐시 초, 응답). 배포 사이트의 Vercel 캐시처럼 고용24 하루 사용량을 아낀다
+# 받은 결과 캐시: 배포 사이트의 Vercel 캐시처럼 고용24 하루 사용량과 학교 서버 부담을 아낀다.
+# 같은 요청이 동시에 여러 개 와도 한 번만 새로 받고(열쇠마다 잠금), 새로 받기에 실패하면 예전 결과라도 돌려준다.
+_cache = {}   # 열쇠 → (받은 시각, 캐시 초, 응답)
+_locks, _locks_guard = {}, threading.Lock()
+
+
+def cached(key, fetch):
+    """fetch() → (상태, 응답, 캐시 초). 캐시가 살아 있으면 그대로, 아니면 열쇠마다 한 번만 새로 받는다."""
+    with _locks_guard:
+        lock = _locks.setdefault(key, threading.Lock())
+    with lock:
+        at, ttl, body = _cache.get(key, (0, 0, None))
+        if body is not None and time.time() - at <= ttl:
+            return 200, body
+        status, new, ttl_new = fetch()
+        if status == 200:
+            if len(_cache) > 200:   # 검색어마다 쌓이므로 너무 많아지면 비운다
+                _cache.clear()
+            _cache[key] = (time.time(), ttl_new, new)
+            return 200, new
+        return (200, body) if body is not None else (status, new)   # 실패하면 예전 결과라도
 
 
 def api_work24(req):
-    query = parse_qs(urlparse(req.path).query)
-    key = tuple(sorted((k, tuple(v)) for k, v in query.items()))
-    at, ttl, body = _work24.get(key, (0, 0, None))
-    if body is not None and time.time() - at <= ttl:
-        return 200, body
-    status, body, cache = work24.handle(query)
-    if status == 200 and cache:
-        if len(_work24) > 200:   # 검색어마다 쌓이므로 너무 많아지면 비운다
-            _work24.clear()
-        _work24[key] = (time.time(), cache, body)
-    return status, body
-
-
-_career = {}   # kind → (받은 시각, 응답)
+    query = parse_qs(urlparse(req.path).query, keep_blank_values=True)
+    norm, err = work24.normalize(query)   # 캐시 열쇠는 정리한 인자 (&_=1 같은 군더더기로 캐시를 비켜 가지 못하게)
+    if err:
+        return 400, {"error": err}
+    return cached(("work24",) + norm, lambda: work24.handle(query))
 
 
 def api_career(req):
     """배포 사이트에서는 Vercel 이 3시간 캐시한다. 미리보기 서버도 같은 시간 동안 받은 결과를 다시 쓴다 (?kind=programs 따로)."""
-    query = parse_qs(urlparse(req.path).query)
+    query = parse_qs(urlparse(req.path).query, keep_blank_values=True)
     kind = (query.get("kind") or [""])[0]
-    at, body = _career.get(kind, (0, None))
-    if body is None or time.time() - at > career.CACHE_SECONDS:
-        status, body, _cache = career.handle(query)
-        if status != 200:
-            return status, body
-        _career[kind] = (time.time(), body)
-    return 200, body
+    if set(query) - {"kind"} or kind not in ("", "programs") or len(query.get("kind", [])) > 1:
+        return career.handle(query)[:2]   # 400 (career.handle 이 먼저 거절하므로 학교 서버는 부르지 않는다)
+    return cached(("career", kind), lambda: career.handle(query))
 
 
 API_ROUTES = {

@@ -98,6 +98,10 @@ def main():
     for n in sorted(known - set(pages)):
         print(f"경고: '{n}' 학과가 dept_pages.json 에 없습니다 ('소개 페이지 없음'으로 표시)")
 
+    old = {}   # 이번에 받지 못한 학과는 예전 파일의 소개를 그대로 쓴다 (빠지면 화면이 '소개 페이지 없음'으로 잘못 안내)
+    if os.path.exists(OUT):
+        with open(OUT, encoding="utf-8") as f:
+            old = json.load(f).get("items", {})
     items, failed, n = {}, [], 0
     for dept, nums in pages.items():
         if not nums:
@@ -110,7 +114,9 @@ def main():
                 more.append({"menuno": x, "name": parse(fetch(x))["name"]}); n += 1
                 time.sleep(0.7)
         except Exception as e:   # 한 학과가 안 되어도 나머지는 만든다
-            failed.append(f"{dept} ({type(e).__name__})")
+            failed.append(f"{dept} ({type(e).__name__}{', 예전 소개 유지' if dept in old else ''})")
+            if dept in old:
+                items[dept] = old[dept]
             continue
         if not any(s["title"] == "소개" for s in main_page["sections"]):
             print(f"경고: {dept} (menuno={nums[0]}) 페이지에서 소개 글을 찾지 못했습니다")

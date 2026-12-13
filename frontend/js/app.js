@@ -628,7 +628,8 @@ function setWork24Mode(mode, updated) {
 async function fetchWork24(kind, params) {
   if (work24Mode !== 'snapshot') {
     try {
-      const r = await fetch(API_ENDPOINTS.work24 + '?' + new URLSearchParams({ kind, ...params }));
+      // 빈 값과 화면에서만 쓰는 group 은 보내지 않는다 (서버 함수가 모르는 이름은 거절한다: 캐시 비켜 가기 방지)
+      const r = await fetch(API_ENDPOINTS.work24 + '?' + new URLSearchParams(Object.entries({ kind, ...params }).filter(([k, v]) => v && k !== 'group')));
       const body = await r.json().catch(() => null);
       if (r.ok && body && Array.isArray(body.items)) { setWork24Mode('live', ''); return body }
     } catch (e) { /* 아래에서 미리 받은 자료로 */ }

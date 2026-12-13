@@ -98,6 +98,9 @@ def main():
             snap["training"][f"{a1}-{a2}"] = work24.training(a1, a2, "", 100, 20)
     except work24.Work24Error as e:
         sys.exit(f"실패: {e} (기존 파일은 그대로 둠)")
+    # 안전장치: 훈련과정이나 고용센터 프로그램이 전부 0건이면 키·응답 이상일 가능성이 크다. 빈 자료로 덮어쓰지 않는다
+    if not any(v["items"] for v in snap["training"].values()) or not any(v["items"] for v in snap["programs"].values()):
+        sys.exit("실패: 훈련과정 또는 고용센터 프로그램이 모두 0건입니다. 인증키와 고용24 응답을 확인하세요 (기존 파일은 그대로 둠)")
 
     print("완료:", save("work24_areas.json", areas))
     print("완료:", save("work24.json", snap), f"{snap['updated']} 기준")

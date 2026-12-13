@@ -296,7 +296,7 @@ def handle(query=None):
 
 class handler(BaseHTTPRequestHandler):  # Vercel 이 찾는 이름 (소문자 handler)
     def do_GET(self):
-        status, body, max_age = handle(parse_qs(urlparse(self.path).query))
+        status, body, max_age = handle(parse_qs(urlparse(self.path).query, keep_blank_values=True))   # ?x= 같은 빈 값도 보이게 (캐시 비켜 가기 막기)
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
