@@ -50,7 +50,7 @@ AI_CHALLENGE/
 | 직무 가이드 '이 분야 대표 직무' (관심 직무로 저장하는 버튼) | `data/job_groups.json` 의 `hints` 를 먼저, 이어서 `caseJobs` (가상 예시에 많이 나온 순). 순서는 `frontend/js/app.js` 의 `groupJobs`, 처음 보여줄 개수는 `GUIDE_JOBS` (나머지는 '더 보기') |
 | 직무 가이드 준비 로드맵 | 가상 졸업생 직무 → 분야 연결은 `data/job_groups.json` 의 `caseJobs`, 집계·문구는 `frontend/js/app.js` 의 `renderRoadmap` (엑셀에 새 직무를 넣으면 `caseJobs` 에도 넣는다. 빠지면 빌드가 경고) |
 | 나의 취업 준비 (`#my` 화면: 관심 직무, 맞춤 추천 수, 다가오는 마감, 저장한 공고·프로그램, 구글 캘린더·.ics) | `frontend/js/app.js` 의 `renderMy`·`renderPostBoard`·`downloadIcs`, 디자인은 `style.css` 14·21번 구역. 저장은 브라우저 localStorage `sunbae-eodiga.saved-posts.v1` (관심 직무 즐겨찾기와 따로) |
-| 내 스펙 진단 (학점·토익·자격증을 분야별 가상 선배와 비교) | `frontend/js/app.js` 의 `renderSpecCheck` (비교 대상은 준비 로드맵과 같은 `caseJobs` 사례), 디자인은 `style.css` 15번 구역 |
+| 내 스펙 진단 (학점·토익·자격증을 분야별 가상 선배와 비교) | `frontend/js/app.js` 의 `renderSpecCheck` (비교 대상은 준비 로드맵과 같은 `caseJobs` 사례), 디자인은 `style.css` 15번 구역. '내 자격증'은 체크한 것 + '그 밖의 자격증'에 적은 것이고, 같은 자격증인지는 `certKey` 로 본다 (띄어쓰기·대소문자 무시, 줄임말은 `CERT_ALIAS`) |
 | 홈 첫 화면·목적별 카드·데이터 신뢰 영역 | 문구·카드 연결은 `frontend/index.html` 의 `#v-home`, 데이터 숫자는 `frontend/js/app.js` 의 `renderHome` (모두 `stats.json` 에서 계산), 디자인은 `style.css` 6번 구역 |
 | 그래프 설명·핵심 인사이트·상세 수치 | 인사이트 문장은 `renderDept`·`renderPaths`·`renderJobs` 에서 실제 숫자로 계산, 막대 상세 수치는 `bars()` 의 `tip`, 디자인은 `style.css` 5번 구역 |
 | 화면 사이 흐름 (다음 단계 버튼, 분야 이어가기) | 버튼은 `index.html` 의 `.next-step`·`data-go-view`·`data-go-links-group`, 분야 이어가기는 `app.js` 의 `goLinksWithGroup`·`linksContext` |

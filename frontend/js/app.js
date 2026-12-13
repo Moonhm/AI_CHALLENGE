@@ -1182,6 +1182,12 @@ function updateSummary() {
 const SPEC_KEY = 'sunbae-eodiga.spec.v1';
 let spec = (() => { try { return JSON.parse(localStorage.getItem(SPEC_KEY) || '{}') || {} } catch (e) { return {} } })();
 const certList = r => !r.certs || r.certs === '없음' ? [] : String(r.certs).split(',').map(c => c.trim()).filter(Boolean);
+// 내가 적은 '그 밖의 자격증': 쉼표(또는 、 /)로 나눈다
+const splitCerts = s => String(s || '').split(/[,，、/]/).map(c => c.trim()).filter(Boolean);
+// 자격증 이름 비교용 열쇠: 띄어쓰기·대소문자·괄호·가운뎃점 무시, 흔한 줄임말은 가상 예시 자료의 이름으로
+// (예: '컴퓨터활용능력 2급' = '컴활2급' = '컴활 2급', '정처기' = '정보처리기사', 'sqld' = 'SQLD')
+const CERT_ALIAS = [[/컴퓨터활용능력/g, '컴활'], [/한국사능력검정(시험)?/g, '한국사'], [/^정처기$/, '정보처리기사'], [/^정처산기$/, '정보처리산업기사'], [/^사조사/, '사회조사분석사']];
+const certKey = c => CERT_ALIAS.reduce((s, [re, to]) => s.replace(re, to), String(c).toLowerCase().replace(/[\s()·.\-]/g, ''));
 // 나의 취업 준비 현황 (직무 가이드 ④, 옛 '내 스펙 진단'): 내 학점·토익·자격증을 고른 분야의 가상 예시와 나란히 놓는다.
 // 학점·토익은 이 분야 가상 예시 중 상위 몇 %인지(가상 예시 안의 위치, 실제 경쟁력 아님)와 중앙값, 자격증은 예시에서 많이 보유한 것 중 몇 개인지 보여준다
 function renderSpecCheck() {
@@ -1189,8 +1195,9 @@ function renderSpecCheck() {
   const R = SIM.filter(r => CASE_GROUP[r.job] === g.id), n = R.length;
   $('#specGroupName').textContent = g.name;
   if (!n) { $('#specCerts').innerHTML = ''; $('#specResult').innerHTML = '<p class="status-box">이 분야로 연결된 가상 예시가 없습니다.</p>'; return }
-  const top = countTop(R.flatMap(certList), 6), mineCerts = new Set([...(spec.certs || []), ...String(spec.other || '').split(',').map(c => c.trim()).filter(Boolean)]);
-  $('#specCerts').innerHTML = top.map(([c, k]) => `<button type="button" data-spec-cert="${esc(c)}" aria-pressed="${mineCerts.has(c)}">${icon('check')}${esc(c)}</button>`).join('');
+  const top = countTop(R.flatMap(certList), 6), mineCerts = new Set([...(spec.certs || []), ...splitCerts(spec.other)].map(certKey));
+  const has = c => mineCerts.has(certKey(c)), certAvg = R.reduce((a, r) => a + certList(r).length, 0) / n;
+  $('#specCerts').innerHTML = top.map(([c, k]) => `<button type="button" data-spec-cert="${esc(c)}" aria-pressed="${has(c)}">${icon('check')}${esc(c)}</button>`).join('');
   const gpas = R.map(r => r.gpa).filter(v => typeof v === 'number'), toeics = R.map(r => r.toeic).filter(v => typeof v === 'number');
   const gpa = parseFloat(spec.gpa), toeic = parseInt(spec.toeic, 10);
   const okGpa = isFinite(gpa) && gpa > 0 && gpa <= 4.5, okToeic = isFinite(toeic) && toeic >= 10 && toeic <= 990;
@@ -1198,7 +1205,7 @@ function renderSpecCheck() {
   const check = (id, bad, msg) => { if (bad) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid'); $(id + 'Error').hidden = !bad; $(id + 'Error').textContent = bad ? msg : '' };
   check('#specGpa', String(spec.gpa || '').trim() !== '' && !okGpa, '학점은 0보다 크고 4.5 이하인 숫자로 적어 주세요 (예: 3.6).');
   check('#specToeic', String(spec.toeic || '').trim() !== '' && !okToeic, '토익은 10~990 사이 점수로 적어 주세요. 점수가 없으면 비워 두세요.');
-  const have = top.filter(([c]) => mineCerts.has(c)), miss = top.filter(([c]) => !mineCerts.has(c));
+  const have = top.filter(([c]) => has(c)), miss = top.filter(([c]) => !has(c));
   const mg = median(gpas), mt = median(toeics);
   // 상위 %: 이 분야 가상 예시 중 내 값보다 높은 예시 비율 (같은 값은 절반만 센다). 가상 예시 안의 위치일 뿐이다
   const topShare = (vals, mine) => { const hi = vals.filter(v => v > mine).length, eq = vals.filter(v => v === mine).length; return Math.max(1, Math.round((hi + eq / 2) / vals.length * 100)) };
@@ -1209,7 +1216,7 @@ function renderSpecCheck() {
       : ['내 학점', '—', '학점을 넣으면 이 분야 가상 예시 중 상위 몇 %인지 보여드려요'],
     okToeic && toeics.length ? [`내 토익 ${toeic}점`, `상위 <span class="hl">${topShare(toeics, toeic)}%</span>`, `${rank(toeics, toeic, '점수가 있는 가상 예시')} · 중앙값 ${mt}점`]
       : ['내 토익', '—', !toeics.length ? '이 분야 예시에는 토익 점수가 없습니다' : `토익을 넣으면 상위 몇 %인지 보여드려요 · 가상 예시 중앙값 ${mt}점`],
-    ['많이 보유한 자격증 중 내가 가진 것', `${have.length} / ${top.length}개`, '가상 예시에서 많이 보유한 자격증 기준'],
+    ['내 자격증', `${mineCerts.size}개`, `가상 예시에서 많이 보유한 ${top.length}개 중 ${have.length}개 · 이 분야 예시 평균 ${certAvg.toFixed(1)}개`],
   ]);
   const tips = [];
   if (miss.length) tips.push(`가상 예시에서 많이 보유한 자격증 중 아직 체크하지 않은 것: ${miss.slice(0, 2).map(([c]) => `<b>${esc(c)}</b>`).join(', ')}`);
@@ -1291,8 +1298,9 @@ function bindEvents() {
     if (up) { setSavedPosts(savedPosts.filter(x => x.id !== up.dataset.unsavePost)); return }
     const sc = e.target.closest('[data-spec-cert]');
     if (sc) {
-      const c = sc.dataset.specCert, set = new Set(spec.certs || []), other = $('#specOther').value.split(',').map(x => x.trim()).filter(Boolean);
-      if (set.has(c) || other.includes(c)) { set.delete(c); if (other.includes(c)) $('#specOther').value = other.filter(x => x !== c).join(', ') }
+      const c = sc.dataset.specCert, k = certKey(c), set = new Set(spec.certs || []), other = splitCerts($('#specOther').value);
+      const on = [...set].some(x => certKey(x) === k) || other.some(x => certKey(x) === k);
+      if (on) { [...set].forEach(x => certKey(x) === k && set.delete(x)); if (other.some(x => certKey(x) === k)) $('#specOther').value = other.filter(x => certKey(x) !== k).join(', ') }
       else set.add(c);
       spec.certs = [...set]; saveSpec(); return
     }
