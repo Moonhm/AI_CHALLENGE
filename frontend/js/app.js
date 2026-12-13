@@ -13,7 +13,7 @@ const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', g
 const TYPES = [['4대보험 취업', '--s1'], ['프리랜서', '--s2'], ['1인 창업', '--s3'], ['개인 창작', '--s4'], ['해외 취업', '--s5']];
 const FAV_KEY = 'sunbae-eodiga.saved-jobs.v1';
 const DEFAULT_DEPT = '컴퓨터SW';
-const DEPT_ALIAS = { '데이터과학부(수학과+응용통계학과)': 'AI데이터과학부' };   // 이름이 바뀐 학과 (backend/build_data.py DEPT_RENAME 과 같게). 예전 이름으로 저장한 선택도 새 이름으로
+const DEPT_ALIAS = { '데이터과학부(수학과+응용통계학과)': 'AI데이터과학부', '바이오싸이언스': '바이오사이언스' };   // 이름이 바뀐 학과 (backend/build_data.py DEPT_RENAME 과 같게). 예전 이름으로 저장한 선택도 새 이름으로
 const DEFAULT_GROUP = 'it';
 
 /* ── 2. 공통 도구 ────────────────────────────────────────── */
