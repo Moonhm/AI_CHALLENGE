@@ -169,6 +169,7 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .stack{display:flex;height:24px;overflow:hidden;background:var(--sunk);gap:2px}
 .stack div{height:100%;min-width:3px}
 .stack div:hover,.stack div:focus-visible{filter:brightness(1.15)}
+.stack div:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
 /* 마우스를 올리거나 키보드로 갔을 때 상세 수치 (app.js showTip) */
 .tooltip{position:fixed;z-index:50;pointer-events:none;max-width:260px;padding:9px 12px;background:#1b2430;color:#fff;border-radius:var(--radius-sm);font-size:13px;line-height:1.5}
 .tooltip strong{display:block;font-size:16px;font-variant-numeric:tabular-nums}
@@ -305,6 +306,9 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 }
 @media(max-width:650px){
   .wrap{padding-left:16px;padding-right:16px}
+  .seg{display:flex;width:100%}
+  .seg button{min-width:0;padding-inline:6px}
+  #jobPanel .controls,#jobPanel .controls>*{width:100%;min-width:0}
   main{padding-top:18px}
   section.view{gap:16px}
   h1{font-size:22px}

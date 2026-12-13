@@ -123,20 +123,24 @@ async function loadData() {
 }
 
 /* ── 4. 즐겨찾기 (이 브라우저 localStorage 에 저장) ─────────── */
+// 같은 직무 이름(띄어쓰기 무시)이면 진출 지도·직무 가이드·사례 카드 어디서 저장해도 같은 즐겨찾기 하나로 본다
+const favKey = n => String(n).replace(/\s+/g, '');
 let canPersist = true;
 let saved = [];
 try {
   const raw = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+  const seen = new Set();
   if (Array.isArray(raw)) saved = raw.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && ['job', 'recommend', 'case'].includes(x.kind))
-    .map(x => x.kind === 'case' && DEPT_ALIAS[x.dept] ? { ...x, dept: DEPT_ALIAS[x.dept], id: 'case:' + DEPT_ALIAS[x.dept] + ':' + x.name } : x);
+    .map(x => x.kind === 'case' && DEPT_ALIAS[x.dept] ? { ...x, dept: DEPT_ALIAS[x.dept], id: 'case:' + DEPT_ALIAS[x.dept] + ':' + x.name } : x)
+    .filter(x => !seen.has(favKey(x.name)) && seen.add(favKey(x.name)));   // 같은 직무가 두 번 저장돼 있던 것(예전 버전)은 하나만
 } catch (e) { canPersist = false; }
 const actualFav = (name, level = 'jobS') => ({ id: level + ':' + name, name, kind: 'job', level });
 const recFav = (name, group) => ({ id: 'rec:' + group + ':' + name, name, kind: 'recommend', group });
 const caseFav = r => ({ id: 'case:' + r.dept + ':' + r.job, name: r.job, kind: 'case', dept: r.dept });
-const isSaved = id => saved.some(x => x.id === id);
+const isSaved = item => saved.some(x => x.id === item.id || favKey(x.name) === favKey(item.name));
 
 function star(item) {
-  const active = isSaved(item.id);
+  const active = isSaved(item);
   return `<button type="button" class="fav-star" data-favorite="${esc(JSON.stringify(item))}" aria-pressed="${active}" aria-label="${esc(item.name)} ${active ? '즐겨찾기 해제' : '즐겨찾기 추가'}" title="${active ? '즐겨찾기 해제' : '관심 직무로 저장'}">${icon('star')}</button>`;
 }
 function savedLabel(item) {
@@ -146,10 +150,14 @@ function savedLabel(item) {
 }
 // 관심 직무 저장 버튼(글자 있는 것): 직무 가이드의 '이 분야 대표 직무'
 function saveBtn(item) {
-  const on = isSaved(item.id);
+  const on = isSaved(item);
   return `<button type="button" class="save-btn" data-favorite="${esc(JSON.stringify(item))}" aria-pressed="${on}" aria-label="${esc(item.name)} ${on ? '즐겨찾기 해제' : '관심 직무로 저장'}">${icon('star')}<span class="save-name">${esc(item.name)}</span><span class="save-state">${on ? '저장됨' : '관심 직무로 저장'}</span></button>`;
 }
-const updateHeaderCount = () => { $('#savedCount').textContent = saved.length + savedPosts.length };
+const updateHeaderCount = () => {
+  const n = saved.length + savedPosts.length;
+  $('#savedCount').textContent = n;
+  $('#savedNav').setAttribute('aria-label', `나의 취업 준비 (저장한 관심 직무·공고 ${n}개)`);
+};
 function renderSaved() {
   const list = items => items.length
     ? items.map(x => `<div class="saved-row"><div class="saved-title"><strong>${esc(x.name)}</strong><small>${esc(savedLabel(x))}</small></div><button type="button" class="text-button" data-open-favorite="${esc(x.id)}">상세 보기</button>${star(x)}</div>`).join('')
@@ -163,7 +171,7 @@ function renderSaved() {
   $('#savedStorageNote').textContent = canPersist ? '이 브라우저에 저장되며 로그인은 필요하지 않습니다. 다른 기기와는 동기화되지 않습니다.' : '브라우저 저장소를 사용할 수 없어 현재 페이지에서만 유지됩니다.';
   document.querySelectorAll('[data-favorite]').forEach(b => {
     let x; try { x = JSON.parse(b.dataset.favorite) } catch { return }
-    const active = isSaved(x.id);
+    const active = isSaved(x);
     b.setAttribute('aria-pressed', active);
     b.setAttribute('aria-label', x.name + (active ? ' 즐겨찾기 해제' : ' 관심 직무로 저장'));
     if (b.classList.contains('save-btn')) b.querySelector('.save-state').textContent = active ? '저장됨' : '관심 직무로 저장';
@@ -172,8 +180,8 @@ function renderSaved() {
   renderHomeMy();
 }
 function toggleSaved(item) {
-  const active = isSaved(item.id);
-  saved = active ? saved.filter(x => x.id !== item.id) : [item, ...saved];
+  const active = isSaved(item);
+  saved = active ? saved.filter(x => x.id !== item.id && favKey(x.name) !== favKey(item.name)) : [item, ...saved];
   try { localStorage.setItem(FAV_KEY, JSON.stringify(saved)); canPersist = true } catch (e) { canPersist = false; }
   renderSaved();
   if (recState.seq) renderRecs();   // 맞춤 추천을 한 번이라도 계산했으면 (채용·취업지원·나의 취업 준비) 다시 계산
@@ -545,7 +553,7 @@ function recommend() {
 // 미리 받아 둔 data/work24.json 을 쓴다. 그 파일은 python3 backend/build_work24.py 로 새로 만든다.
 const LIVE_SHOW = 6;                                  // 처음 보여줄 개수, 나머지는 '더 보기'
 const live = { programs: { type: '', view: 'list', month: '', day: '' }, training: {} };
-let liveStarted = false, work24Mode = '', work24Snap = null;
+let liveStarted = false, work24FailAt = 0, work24Snap = null;
 // 지역 기준은 고용24 와 같다: 훈련과정은 시·도 → 시·군·구, 고용센터 프로그램은 지방고용노동청 → 고용센터
 let work24Areas = { programs: [], training: [] };  // data/work24_areas.json (backend/build_work24.py 가 만듦)
 const DEFAULT_OFFICE = '18000', DEFAULT_AREA1 = '41', DEFAULT_AREA2 = '41110';  // 경기청, 경기 수원시
@@ -620,23 +628,26 @@ const sourceChip = (sel, name, mode, updated) => document.querySelectorAll(sel).
   c.textContent = live ? `${name} 실시간 반영 중${when ? ` · ${when} 갱신` : ''}` : `${name} · ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 기준`;
   c.title = live ? '' : `${name} 자료를 ${+updated.slice(5, 7)}월 ${+updated.slice(8, 10)}일 ${updated.slice(11, 16)}에 받아 둔 것입니다 (실시간 연결이 안 될 때 보여줌)`;
 });
-let work24Updated = '';
-function setWork24Mode(mode, updated) {
-  work24Mode = mode; work24Updated = mode === 'live' ? '' : (updated || '');
-  sourceChip('[data-w24-chip]', '고용24', mode, updated);
+// 출처 표시는 목록마다 따로 (훈련과정은 실시간, 고용센터 프로그램은 미리 받은 자료일 수도 있다)
+const W24_CHIPS = { programs: '#programsPanel [data-w24-chip]', training: '#trainingPanel [data-w24-chip], #recList [data-w24-chip]' };
+const w24Source = { programs: null, training: null };
+function setWork24Mode(kind, mode, updated) {
+  w24Source[kind] = { mode, updated: updated || '' };
+  sourceChip(W24_CHIPS[kind], '고용24', mode, updated);
 }
 async function fetchWork24(kind, params) {
-  if (work24Mode !== 'snapshot') {
+  if (Date.now() - work24FailAt > 60e3) {   // 실시간이 안 되면 1분 동안은 바로 미리 받은 자료로, 그 뒤엔 다시 실시간을 시도한다
     try {
       // 빈 값과 화면에서만 쓰는 group 은 보내지 않는다 (서버 함수가 모르는 이름은 거절한다: 캐시 비켜 가기 방지)
       const r = await fetch(API_ENDPOINTS.work24 + '?' + new URLSearchParams(Object.entries({ kind, ...params }).filter(([k, v]) => v && k !== 'group')));
       const body = await r.json().catch(() => null);
-      if (r.ok && body && Array.isArray(body.items)) { setWork24Mode('live', ''); return body }
+      if (r.ok && body && Array.isArray(body.items)) { setWork24Mode(kind, 'live', ''); return body }
     } catch (e) { /* 아래에서 미리 받은 자료로 */ }
+    work24FailAt = Date.now();
   }
   if (!work24Snap) work24Snap = fetch(DATA_FILES.work24).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json() }).catch(e => { work24Snap = null; throw e });
   const snap = await work24Snap;
-  setWork24Mode('snapshot', snap.updated);
+  setWork24Mode(kind, 'snapshot', snap.updated);
   if (kind === 'programs') {   // 전국은 청 7곳을 합친다
     const parts = params.top ? [snap.programs[params.top]] : Object.values(snap.programs);
     if (!parts[0]) throw Error('미리 받아 둔 자료에 없는 지역');
@@ -703,7 +714,7 @@ function drawLive(kind) {
   more.textContent = st.all ? '접기' : `전체 ${shown.length}개 보기`;
   const b = st.body;
   $('#' + kind + 'Count').innerHTML = kind === 'programs'
-    ? (items.length ? `${md(items[0].start)} ~ ${md(items[items.length - 1].start)} · 프로그램 <strong>${items.length}개</strong>` : '')
+    ? (items.length ? `${md(items[0].start)} ~ ${md(items[items.length - 1].start)} · 프로그램 ${shown.length < items.length ? `${items.length}개 중 <strong>${shown.length}개</strong>` : `<strong>${items.length}개</strong>`}` : '')
     : b.partial ? `미리 받아 둔 과정 중 조건에 맞는 과정 <strong>${fmt(items.length)}개</strong> (전체는 고용24 훈련 통합검색에서)`
     : b.items.length >= b.total ? `조건에 맞는 과정 <strong>${fmt(items.length)}개</strong>`
     : `조건에 맞는 과정 <strong>${fmt(b.total)}개</strong> 중 ${b.spread ? `두 달 동안 주마다 고른 ${items.length}개` : `시작일이 가까운 ${items.length}개`}`;
@@ -873,7 +884,7 @@ function renderRecs() {
       }).join('');
       return `<section class="rec-fav">${head}${cards ? `<div class="rec-grid">${cards}</div>` : '<p class="note">두 달 안에 수원·경기에서 시작하는 관련 과정이 없습니다. 아래 훈련과정 검색에서 다른 지역을 찾아보세요.</p>'}</section>`;
     }).join('') + (saved.length > REC_MAX_FAV ? `<p class="note">관심 직무가 많아 최근 저장한 ${REC_MAX_FAV}개 직무만 교육과정을 골랐습니다.</p>` : '');
-    if (work24Mode) setWork24Mode(work24Mode, work24Updated);
+    if (w24Source.training) setWork24Mode('training', w24Source.training.mode, w24Source.training.updated);
   }).catch(() => { recState.err.training = true; $('#recList').innerHTML = errorBox('고용24 교육과정을 불러오지 못했습니다.', 'recs') }).finally(done);
 }
 function drawRecTabs() {
@@ -1102,7 +1113,8 @@ const programId = (title, dept, applyTo) => 'program:' + [title, dept, applyTo |
 let savedPosts = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(POST_KEY) || '[]'), seen = new Set();
-    return (Array.isArray(v) ? v : []).filter(x => x && typeof x.id === 'string' && typeof x.title === 'string')
+    return (Array.isArray(v) ? v : []).filter(x => x && typeof x.id === 'string' && typeof x.title === 'string'
+        && (!x.deadline || (typeof x.deadline === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.deadline))))   // 마감일 형식이 틀린 것은 버린다 (캘린더 계산이 멈춤)
       .map(x => x.kind === 'program' ? { ...x, id: programId(x.title, x.org, x.deadline) } : x)   // 예전(포털 ID) 열쇠 → 바뀌지 않는 열쇠
       .filter(x => !seen.has(x.id) && seen.add(x.id));
   } catch (e) { return [] }
@@ -1148,7 +1160,7 @@ function downloadIcs(list) {
   list.forEach(p => lines.push('BEGIN:VEVENT', `UID:${encodeURIComponent(p.id)}@sunbae-eodiga`, `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${ymd(p.deadline)}`, `DTEND;VALUE=DATE:${ymd(nextDay(p.deadline))}`, `SUMMARY:${icsText(postSummary(p))}`,
     `DESCRIPTION:${icsText(`${p.org}\n${p.url}`)}`, `URL:${p.url}`,
-    'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', `DESCRIPTION:${icsText('내일 마감: ' + p.title)}`, 'END:VALARM', 'END:VEVENT'));
+    'BEGIN:VALARM', 'TRIGGER:-PT15H',   /* 종일 일정은 마감일 0시 기준이라 -15시간 = 전날 오전 9시 ('-P1D' 는 전날 0시) */ 'ACTION:DISPLAY', `DESCRIPTION:${icsText('내일 마감: ' + p.title)}`, 'END:VALARM', 'END:VEVENT'));
   lines.push('END:VCALENDAR');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([lines.map(fold).join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' }));
@@ -1227,7 +1239,14 @@ function updateSummary() {
 /* 나의 취업 준비 현황 (직무 가이드 ④, 준비 로드맵 아래): 학점·토익·자격증을 고른 분야의 가상 예시(renderRoadmap 과 같은 사례)와 나란히 놓는다.
    '상위 N%' = 선배 중 나보다 높은 사람의 비율 (같은 값은 절반으로 셈). 입력값은 이 브라우저에만 저장 */
 const SPEC_KEY = 'sunbae-eodiga.spec.v1';
-let spec = (() => { try { return JSON.parse(localStorage.getItem(SPEC_KEY) || '{}') || {} } catch (e) { return {} } })();
+let spec = (() => {   // 저장값 모양이 틀려도(예전 버전·손으로 고친 값) 화면이 멈추지 않게 칸마다 다시 맞춘다
+  try {
+    const v = JSON.parse(localStorage.getItem(SPEC_KEY) || '{}');
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    const str = k => typeof v[k] === 'string' || typeof v[k] === 'number' ? String(v[k]) : '';
+    return { gpa: str('gpa'), toeic: str('toeic'), other: str('other'), certs: Array.isArray(v.certs) ? v.certs.filter(c => typeof c === 'string') : [] };
+  } catch (e) { return {} }
+})();
 const certList = r => !r.certs || r.certs === '없음' ? [] : String(r.certs).split(',').map(c => c.trim()).filter(Boolean);
 // 내가 적은 '그 밖의 자격증': 쉼표(또는 、 /)로 나눈다
 const splitCerts = s => String(s || '').split(/[,，、/]/).map(c => c.trim()).filter(Boolean);
@@ -1337,7 +1356,29 @@ function onHashChange() {
 }
 
 /* ── 7. 시작 ─────────────────────────────────────────────── */
+// 키보드 초점 지키기: 버튼을 누르면 그 목록·거르기 버튼·달력을 innerHTML 로 새로 그리는 곳이 많다. 그러면 누른 버튼이 사라져
+// 초점이 <body> 로 떨어지고 다음 Tab 이 화면 처음으로 돌아간다. 새로 그린 뒤 같은 버튼(같은 id 나 data-* 값)을 찾아 초점을 돌려주고,
+// 버튼이 꺼졌으면(달력의 첫·마지막 달) 같은 줄의 다른 버튼으로 옮긴다
+const FOCUS_KEYS = ['g', 'type', 'day', 'tab', 'n', 'specCert', 'savePost', 'favorite', 'rec'];
+function focusSelector(el) {
+  if (el.id) return '#' + CSS.escape(el.id);
+  const k = FOCUS_KEYS.find(k => el.dataset[k] != null);
+  return k ? `${el.tagName.toLowerCase()}[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(el.dataset[k])}"]` : null;
+}
+function keepFocus(e) {
+  const el = e.target.closest('button, a[href]');
+  const sel = el && focusSelector(el);
+  if (!sel) return;
+  setTimeout(() => {
+    const now = document.activeElement;
+    if (now && now !== document.body && now.isConnected && !now.disabled) return;   // 초점이 살아 있거나 다른 곳으로 옮겨 갔으면 그대로 (꺼진 버튼에 남은 초점은 곧 사라지므로 옮긴다)
+    const same = el.isConnected ? el : document.querySelector(sel);
+    const target = same && !same.disabled ? same : same && [...same.parentElement.querySelectorAll('button')].find(b => !b.disabled);
+    if (target && target.offsetParent !== null) target.focus({ preventScroll: true });
+  });
+}
 function bindEvents() {
+  document.addEventListener('click', keepFocus, true);
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-favorite]');
     if (b) { toggleSaved(JSON.parse(b.dataset.favorite)); return }
@@ -1448,7 +1489,9 @@ async function init() {
   const headerH = () => document.documentElement.style.setProperty('--header-h', $('header').offsetHeight + 'px');
   headerH(); addEventListener('resize', headerH);
   bindEvents();
-  renderDept(); renderPaths(); renderGuide(); renderSpec(); fillDeptSelect($('#homeDept')); renderHome(); fillStats(); renderSaved(); renderHomeNow(); renderPostBoard();
+  // 화면 하나가 오류를 내도(깨진 저장값 등) 나머지는 그리고 앱을 연다. 전에는 '자료를 불러오는 중입니다…'에서 멈췄다
+  [renderDept, renderPaths, renderGuide, renderSpec, () => fillDeptSelect($('#homeDept')), renderHome, fillStats, renderSaved, renderHomeNow, renderPostBoard]
+    .forEach(f => { try { f() } catch (e) { console.error(e) } });
   $('#appStatus').hidden = true;
   route();
   // 밤새 열어 둔 탭: 날짜가 바뀐 뒤 돌아오면 마감이 지난 공고·프로그램이 빠지도록 다시 불러온다 (D-day 도 새로 센다)
@@ -1457,7 +1500,7 @@ async function init() {
     if (document.hidden || todayKST() === loadedDay) return;
     loadedDay = todayKST(); careerP = campusP = null;
     renderHomeNow(); renderPostBoard();
-    if (liveStarted) { loadJobs(); loadCampus() }
+    if (liveStarted) { loadJobs(); loadCampus(); ['programs', 'training'].forEach(k => live[k].body && drawLive(k)) }
     if (recState.seq) renderRecs();
   });
 }
