@@ -356,34 +356,8 @@ th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .chip.w24.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--hl);animation:w24blink 1.6s ease-in-out infinite}
 @keyframes w24blink{50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){.chip.w24.on::before{animation:none}}
-/* 고용센터 프로그램 카드. 주제별 파스텔 색 (주제 낱말은 app.js 의 PGM_TOPICS)
-   --c 글자색(진하게, 읽히도록) · --p 날짜 상자·주제 표시 바탕(파스텔) · --t 카드 바탕(아주 옅게) · --d 거르기 버튼 점 */
-.pgm-card,.pgm-filter button,.cal-dots i{--c:#2f5f8f;--p:#d6e6f7;--t:#f5f9fd;--d:#8fb6e3}
-.pgm-card.career,.pgm-filter .career,.cal-dots .career{--c:#2e6f5d;--p:#d3eee2;--t:#f4fbf8;--d:#86caae}
-.pgm-card.work,.pgm-filter .work,.cal-dots .work{--c:#5f4b8b;--p:#e4dbf5;--t:#f9f7fd;--d:#b8a6e2}
-.pgm-card.money,.pgm-filter .money,.cal-dots .money{--c:#94531f;--p:#fae1cb;--t:#fef9f4;--d:#f0b37f}
-.pgm-card.mind,.pgm-filter .mind,.cal-dots .mind{--c:#9c4560;--p:#f8d9e3;--t:#fdf6f9;--d:#e9a0b8}
-.pgm-tag.youth,.pgm-filter .youth{--c:#6f5600;--p:#fcedb3;--d:var(--hl)}
+/* 고용센터 프로그램은 아래 내일배움카드 훈련과정과 같은 목록(.live-item). 주제 거르기 버튼은 공통 .chips 모양 */
 .pgm-filter{margin:14px 0 0}
-.pgm-filter i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--d);margin-right:6px;vertical-align:0}
-.pgm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
-.pgm-grid>.note{grid-column:1/-1}
-.pgm-card{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;padding:14px;background:var(--t);border-radius:6px;border:1px solid var(--p)}
-.pgm-date{align-self:start;display:flex;flex-direction:column;align-items:center;padding:9px 2px 8px;border-radius:5px;background:var(--p);color:var(--c);line-height:1.15;text-align:center}
-.pgm-date b{font-size:20px;font-weight:700;letter-spacing:-.02em}
-.pgm-date span{font-size:12px;margin-top:3px}
-.pgm-date small{font-size:11.5px;margin-top:4px;opacity:.85}
-.pgm-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;color:var(--muted)}
-.pgm-tag{background:var(--p);color:var(--c);border-radius:3px;padding:1px 7px;font-size:12px}
-.pgm-card h3{margin:7px 0 4px;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
-.pgm-card p{margin:2px 0 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
-.pgm-card .pgm-center{color:var(--fg)}
-a.pgm-card{color:var(--fg);text-decoration:none}
-a.pgm-card:hover{border-color:var(--c)}
-a.pgm-card:hover h3{text-decoration:underline;text-underline-offset:3px}
-.pgm-card .pgm-go{margin-top:8px;color:var(--c);font-size:12.5px}
-.pgm-go .icon{margin-left:3px}
-@media(max-width:760px){.pgm-grid{grid-template-columns:1fr}}
 .live-tools{display:grid;grid-template-columns:minmax(110px,1fr) minmax(130px,1.2fr) minmax(180px,2fr) auto;align-items:end;gap:12px;margin:14px 0 0;padding:14px;background:#f6f7f9;border:1px solid var(--line);border-radius:4px}
 .live-tools.two{grid-template-columns:minmax(0,300px) minmax(0,260px)}
 .live-tools select:disabled{color:var(--muted);background-color:var(--sunk);cursor:default}
@@ -437,7 +411,7 @@ button.cal-day{cursor:pointer}
 button.cal-day:hover{border-color:var(--accent)}
 button.cal-day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
 .cal-dots{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;max-width:76px}
-.cal-dots i{width:8px;height:8px;border-radius:50%;background:var(--d)}
+.cal-dots i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .cal-dots em{font-style:normal;font-size:11px;line-height:8px;color:var(--muted)}
 .cal-legend{margin:10px 0 0}
 .cal-detail{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}

@@ -56,8 +56,8 @@ AI_CHALLENGE/
 | 자료 검사 규칙, 미리보기 서버 | `backend/` |
 | 고용24 목록 (불러오는 조건, 지역, 빼는 과정) | `api/work24.py` (화면 모양은 `frontend/js/app.js` 의 `LIVE_ROW`) |
 | 관심 직무 맞춤 정부 지원 과정 (추천 규칙) | 분야별 NCS 코드·제목 낱말은 `data/job_groups.json` 의 `ncs`·`trainKeywords`, 점수 계산은 `frontend/js/app.js` 의 `renderRecs` |
-| 고용센터 프로그램 카드 주제·색 | 주제 낱말은 `frontend/js/app.js` 의 `PGM_TOPICS`, 색은 `style.css` 7번 구역 `.pgm-card` |
-| 고용센터 프로그램 카드를 누르면 가는 곳 | `frontend/js/app.js` 의 `pgmLink` |
+| 고용센터 프로그램 주제 (거르기 버튼) | 주제 낱말은 `frontend/js/app.js` 의 `PGM_TOPICS`. 목록 모양은 내일배움카드 훈련과정과 같은 `LIVE_ROW` (`style.css` 7번 구역 `.live-item`) |
+| 고용센터 프로그램 이름을 누르면 가는 곳 | `frontend/js/app.js` 의 `pgmLink` |
 | 수원대 채용정보 (읽어 오는 공고, 화면 모양, 관심 직무 맞추기) | 읽기는 `api/career.py`, 화면은 `frontend/js/app.js` 의 `drawJobs`·`jobRow`, 맞추기는 `jobMatcher`·`JOB_MATCH_MIN`, 디자인은 `style.css` 10번 구역 |
 
 각 JSON 원본 맨 위 `"_설명"` 에 항목별 의미가 적혀 있습니다.
@@ -107,9 +107,9 @@ python3 backend/server.py --port 8000  # 내 컴퓨터: http://localhost:8000/
   실습 서버 미리보기(`backend/server.py`)는 `.env` 의 키로 ①입니다.
 - 제목 옆 표시: ①이면 `고용24 실시간 반영 중` (앞에 노란 점이 깜박임), ②이면 `고용24 · 12월 12일 기준` 처럼 받은 날을 보여주고
   마우스를 올리면 받은 시각까지 나옵니다 (`frontend/js/app.js` 의 `sourceChip`).
-- 고용센터 프로그램은 제목 옆 `달력으로 보기` 를 누르면 달력으로 바뀝니다. 프로그램이 시작하는 날에 주제 색 점이 찍히고,
+- 고용센터 프로그램은 제목 옆 `달력으로 보기` 를 누르면 달력으로 바뀝니다. 프로그램이 시작하는 날에 프로그램 수만큼 점이 찍히고,
   날짜를 누르면 그날 프로그램이 아래에 나옵니다 (`frontend/js/app.js` 의 `drawCalendar`, `style.css` 8번 구역).
-- 고용센터 프로그램 카드를 누르면 고용24 '구직자취업역량 강화프로그램' 목록이 그 고용센터·시작일로 걸러져 새 창으로 열리고, 거기서 `참가신청` 합니다 (`pgmLink`).
+- 고용센터 프로그램 이름을 누르면 고용24 '구직자취업역량 강화프로그램' 목록이 그 고용센터·시작일로 걸러져 새 창으로 열리고, 거기서 `참가신청` 합니다 (`pgmLink`).
   Open API 에는 프로그램마다의 주소가 없고 상세·신청 화면은 로그인해야 열려서 목록으로 보냅니다. 고용센터 이름 → 코드는 `work24_areas.json`,
   `openClose=ALL` 은 고용24 기본값(접수중만)이면 접수가 끝난 프로그램이 빠지기 때문입니다.
 

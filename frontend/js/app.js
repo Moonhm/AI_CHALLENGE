@@ -516,7 +516,7 @@ const wd = s => { const [y, m, d] = s.split('-').map(Number); return '일월화�
 const md = s => s ? `${+s.slice(5, 7)}.${+s.slice(8, 10)} (${wd(s)})` : '';
 const todayKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 // 고용센터 프로그램 주제: 제목·과정명에 아래 낱말이 있으면 그 주제 (위에서부터 먼저 맞는 것). 없으면 진로·취업전략.
-// 카드 색과 위쪽 거르기 버튼에 쓴다. 색은 style.css 7번 구역 .pgm-card.<주제>
+// 목록 세부 정보 줄과 위쪽 거르기 버튼에 쓴다.
 const PGM_TOPICS = [
   ['doc', '서류·면접', ['이력서', '자기소개서', '자소서', '구직서류', '입사서류', '면접', '이미지', '스피치', '취업계획서']],
   ['mind', '마음건강', ['스트레스', '마음', '정신', '건강', '우울', '생명', '자살', '자존감', '웃음', '긍정', '마인드']],
@@ -528,7 +528,7 @@ const PGM_LABEL = Object.fromEntries(PGM_TOPICS.map(([k, label]) => [k, label]))
 PGM_LABEL.youth = '청년 대상';   // 거르기 버튼에만 쓰는 특별 항목 (카드에는 노란 '청년' 표시)
 const pgmTopic = x => { const s = x.title + ' ' + x.category; return (PGM_TOPICS.find(([, , words]) => words.some(w => s.includes(w))) || PGM_TOPICS[PGM_TOPICS.length - 1])[0] };
 const pgmIs = (x, key) => key === 'youth' ? x.youth : pgmTopic(x) === key;
-// 카드를 누르면 고용24 '구직자취업역량 강화프로그램' 목록을 그 고용센터·시작일로 걸러 새 창에 연다.
+// 프로그램 이름을 누르면 고용24 '구직자취업역량 강화프로그램' 목록을 그 고용센터·시작일로 걸러 새 창에 연다.
 // Open API 에는 프로그램마다의 주소가 없고, 상세·신청 화면은 로그인해야 열려서 목록으로 보낸다 (보통 1~3건, 그중 '참가신청').
 // openClose=ALL: 고용24 기본값은 '접수중'만이라, 접수가 끝난 프로그램은 빠진 빈 목록이 된다
 const pgmLink = x => {
@@ -538,13 +538,13 @@ const pgmLink = x => {
   return 'https://www.work24.go.kr/wk/b/a/1120/empSchdInviteCtrList.do?' + new URLSearchParams(q);
 };
 const LIVE_ROW = {
-  programs: x => {
-    const t = pgmTopic(x), multi = x.end && x.end !== x.start;
+  programs: x => {   // 훈련과정(training)과 같은 모양: 시작일 · 이름(고용24 링크) · 고용센터·장소 · 주제·종류·시간 · 대상
+    const multi = x.end && x.end !== x.start;
     const days = multi ? Math.round((new Date(x.end) - new Date(x.start)) / 864e5) + 1 : 1;
-    return `<a class="pgm-card ${t}" href="${esc(pgmLink(x))}" target="_blank" rel="noopener" title="고용24에서 이 프로그램 보기·신청 (새 창)"><div class="pgm-date"><b>${+x.start.slice(5, 7)}.${+x.start.slice(8, 10)}</b><span>${wd(x.start)}요일</span>${multi ? `<small>~ ${+x.end.slice(5, 7)}.${+x.end.slice(8, 10)}</small>` : ''}</div>`
-      + `<div><div class="pgm-top"><span class="pgm-tag">${PGM_LABEL[t]}</span>${x.youth ? '<span class="pgm-tag youth">청년</span>' : ''}<span>${esc(x.time)}${multi ? ` 시작 · ${days}일 과정` : x.hours ? ' · ' + esc(x.hours) : ''}</span></div>`
-      + `<h3>${esc(x.title)}</h3><p class="pgm-center">${esc(x.center)}${x.category !== '취업특강' ? ' · ' + esc(x.category) : ''}</p>`
-      + `${x.target ? `<p>대상: ${esc(x.target)}</p>` : ''}${x.place ? `<p>장소: ${esc(x.place)}</p>` : ''}<p class="pgm-go">고용24에서 보기·신청${icon('external')}</p></div></a>`;
+    return `<article class="live-item"><div class="live-when"><b>${md(x.start)}</b><span>${x.time ? esc(x.time) + ' ' : ''}시작</span><span>${multi ? '~ ' + md(x.end) : ''}</span></div>`
+      + `<div><h3><a href="${esc(pgmLink(x))}" target="_blank" rel="noopener">${esc(x.title)}</a></h3><p>${esc(x.center)}${x.place ? ' · ' + esc(x.place) : ''}</p>`
+      + `<p>${[PGM_LABEL[pgmTopic(x)], x.category !== '취업특강' ? x.category : '', multi ? `${days}일 과정` : x.hours].filter(Boolean).map(esc).join(' · ')}</p>`
+      + `${x.target ? `<p>대상: ${esc(x.target)}</p>` : ''}</div></article>`;
   },
   training: x => `<article class="live-item"><div class="live-when"><b>${md(x.start)}</b><span>시작</span><span>${x.end ? '~ ' + md(x.end) : ''}</span></div>`
     + `<div><h3>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</h3><p>${esc(x.institution)}${x.address ? ' · ' + esc(x.address) : ''}</p>`
@@ -629,7 +629,7 @@ function drawLive(kind) {
     items.forEach(x => { const t = pgmTopic(x); n[t] = (n[t] || 0) + 1; if (x.youth) n.youth = (n.youth || 0) + 1 });
     if (!n[st.type]) st.type = '';
     $('#programsFilter').innerHTML = [['', '전체'], ...PGM_TOPICS.map(([k]) => [k, PGM_LABEL[k]]), ['youth', PGM_LABEL.youth]].filter(([k]) => !k || n[k])
-      .map(([k, label]) => `<button type="button" data-type="${k}" class="${k}" aria-pressed="${st.type === k}">${k ? '<i></i>' : ''}${label} ${n[k] || 0}</button>`).join('');
+      .map(([k, label]) => `<button type="button" data-type="${k}" aria-pressed="${st.type === k}">${label} ${n[k] || 0}</button>`).join('');
     if (st.type) shown = items.filter(x => pgmIs(x, st.type));
   }
   const cal = kind === 'programs' && st.view === 'cal';   // 고용센터 프로그램은 목록/달력 두 가지로 볼 수 있다
@@ -646,7 +646,7 @@ function drawLive(kind) {
     : b.items.length >= b.total ? `조건에 맞는 과정 <strong>${fmt(items.length)}개</strong>`
     : `조건에 맞는 과정 <strong>${fmt(b.total)}개</strong> 중 ${b.spread ? `두 달 동안 주마다 고른 ${items.length}개` : `시작일이 가까운 ${items.length}개`}`;
 }
-// 달력 보기: 프로그램이 시작하는 날에 주제 색 점(4개까지, 넘으면 +숫자)을 찍고, 고른 날의 카드를 달력 아래에 보여준다
+// 달력 보기: 프로그램이 시작하는 날에 프로그램 수만큼 점(4개까지, 넘으면 +숫자)을 찍고, 고른 날의 목록을 달력 아래에 보여준다
 const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` };
 function drawCalendar(items) {
   const st = live.programs, today = todayKST(), byDay = {};
@@ -661,7 +661,7 @@ function drawCalendar(items) {
     const k = `${st.month}-${String(d).padStart(2, '0')}`, ev = byDay[k] || [], dow = (lead + d - 1) % 7;
     const cls = `cal-day${dow === 0 ? ' sun' : dow === 6 ? ' sat' : ''}${k === today ? ' today' : ''}${k < today ? ' past' : ''}`;
     cells += ev.length
-      ? `<button type="button" class="${cls} has" data-day="${k}" aria-pressed="${k === st.day}" aria-label="${m}월 ${d}일 프로그램 ${ev.length}개"><span class="n">${d}</span><span class="cal-dots">${ev.slice(0, 4).map(x => `<i class="${pgmTopic(x)}"></i>`).join('')}${ev.length > 4 ? `<em>+${ev.length - 4}</em>` : ''}</span></button>`
+      ? `<button type="button" class="${cls} has" data-day="${k}" aria-pressed="${k === st.day}" aria-label="${m}월 ${d}일 프로그램 ${ev.length}개"><span class="n">${d}</span><span class="cal-dots">${'<i></i>'.repeat(Math.min(ev.length, 4))}${ev.length > 4 ? `<em>+${ev.length - 4}</em>` : ''}</span></button>`
       : `<div class="${cls}"><span class="n">${d}</span></div>`;
   }
   $('#programsCalTitle').textContent = `${y}년 ${m}월`;
@@ -670,7 +670,7 @@ function drawCalendar(items) {
   $('#programsCalGrid').innerHTML = cells;
   const sel = st.day.startsWith(st.month) ? byDay[st.day] || [] : [];   // 고른 날이 지금 보는 달에 있을 때만
   $('#programsCalDetail').innerHTML = sel.length
-    ? `<h3 class="cal-detail-title">${+st.day.slice(5, 7)}월 ${+st.day.slice(8, 10)}일 (${wd(st.day)}) · 프로그램 ${sel.length}개</h3><div class="pgm-grid">${sel.map(LIVE_ROW.programs).join('')}</div>`
+    ? `<h3 class="cal-detail-title">${+st.day.slice(5, 7)}월 ${+st.day.slice(8, 10)}일 (${wd(st.day)}) · 프로그램 ${sel.length}개</h3><div class="live-list">${sel.map(LIVE_ROW.programs).join('')}</div>`
     : `<p class="note">${st.days.some(k => k.startsWith(st.month)) ? '날짜를 누르면 그날 시작하는 프로그램을 볼 수 있습니다.' : `${m}월에 시작하는 프로그램이 없습니다. 다른 달을 보거나 목록으로 보세요.`}</p>`;
 }
 function setProgramsView(view) {
