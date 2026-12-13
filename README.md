@@ -22,12 +22,14 @@ AI_CHALLENGE/
 │   ├── build_data.py    data/ 원본 → frontend/data/*.json (오류 검사 포함)
 │   ├── build_work24.py  고용24 자료·지역 목록을 미리 받아 frontend/data/work24*.json 으로 저장
 │   ├── build_career.py  수원대 채용공고 상세(직무·업종 등)를 공고마다 한 번만 받아 frontend/data/career.json 에 쌓음
+│   ├── build_dept_intro.py  수원대 홈페이지 학과 소개를 받아 frontend/data/dept_intro.json 저장 ('학과 소개' 화면)
 │   ├── server.py        6000번 포트 미리보기 서버 (data/ 가 바뀌면 자동 반영, /api/work24·/api/career 포함)
 │   └── requirements.txt 필요한 파이썬 패키지 (openpyxl)
 ├── data/                데이터 원본: 내용을 바꿀 때는 여기만 고친다
 │   ├── 수원대_학과별_가상졸업생_840명.xlsx   가상 졸업생 사례 (시연용 합성 데이터)
 │   ├── school_stats.json                    학교 공시·취업현황 통계
 │   ├── job_groups.json                      직무 가이드의 분야 묶음·관심사 추천 규칙
+│   ├── dept_pages.json                      학과 → 수원대 홈페이지 학과 소개 페이지 번호 (menuno)
 │   └── work24_centers.json                  고용24 공식 지방고용노동청·고용센터 코드표
 ├── archive/             예전 버전 보관 (배포되지 않음)
 │   └── prototype.html   첫 프로토타입 '취업 길잡이'
@@ -44,6 +46,7 @@ AI_CHALLENGE/
 | 아이콘 | `frontend/js/app.js` 의 `ICONS` (Lucide 모양 SVG). HTML 에서는 `<span data-icon="이름">` 으로 넣는다 |
 | 로고 | `frontend/img/logo.png` (같은 이름으로 바꿔 넣기, 크기가 다르면 `style.css` 의 `.wordmark img`) |
 | 그래프·검색·즐겨찾기 동작, 외부 링크 | `frontend/js/app.js` |
+| 학과 소개 (`#about`, 메뉴에서는 '학과 현황' 탭 안. 위의 '학과 소개 \| 취업 현황'으로 오감) | 학과 → 학교 페이지 짝은 `data/dept_pages.json`, 받아 오기는 `python3 backend/build_dept_intro.py` (→ `frontend/data/dept_intro.json`), 화면은 `app.js` 의 `renderAbout`·`ABOUT_CARDS`, 디자인은 `style.css` 22번 구역. 홈 첫 카드 '우리 학과 살펴보기'가 여기로 온다 |
 | 가상 졸업생 사례 | `data/수원대_학과별_가상졸업생_840명.xlsx` |
 | 학과별 취업률, 진출 분야, 자격증, 급여 등 통계 | `data/school_stats.json` |
 | 직무 가이드 분야, 관심사로 직무 찾기 낱말 | `data/job_groups.json` (관심사 추천은 `keywords`, 채용공고 맞추기는 `jobKeywords`, 훈련과정은 `trainKeywords`) |
@@ -77,6 +80,19 @@ AI_CHALLENGE/
 3. 미리보기로 확인한 뒤 `data/` 와 `frontend/data/` 를 함께 커밋·푸시한다.
 
 `backend/server.py` 를 켜 두면 2번을 따로 하지 않아도, 새로고침할 때 자동으로 반영됩니다.
+
+## 학과 소개 (수원대학교 홈페이지)
+
+'학과 소개' 화면은 학교 홈페이지 입학/교육 > 대학(https://www.suwon.ac.kr/index.html?menuno=670)의 학과·전공 페이지에서
+전공 소개, 홍보영상(유튜브), 졸업 후 진로, 관련 자격·시험, 특별 프로그램, 동아리, 전공의 미래, 자랑거리, 해외 교류를 받아 보여줍니다.
+학부장 이름·이메일과 교수 목록은 받지 않습니다. 이 학과의 3년 합산 취업률 한 줄과 '취업 현황 보기'로 학과 현황 화면에 잇습니다.
+
+```bash
+python3 backend/build_dept_intro.py   # data/dept_pages.json 의 페이지를 0.7초 간격으로 받아 frontend/data/dept_intro.json 저장 (약 1분)
+```
+
+- 학과 이름과 홈페이지 페이지가 바로 대응하지 않는 곳(이름이 바뀐 학과, 학부 페이지로 대신한 곳, 페이지가 없는 곳)은 `data/dept_pages.json` 의 `_설명` 에 적어 두었습니다.
+- 학교가 소개를 고치면 다시 실행하고 `frontend/data/dept_intro.json` 을 커밋·푸시합니다. 화면에 '○월 ○일 기준'으로 받은 날이 나옵니다.
 
 ## 미리보기
 
@@ -200,10 +216,12 @@ python3 backend/build_work24.py   # .env 의 키로 고용24 를 불러 frontend
 ## 화면 구성과 사용자 흐름 (2026-12 UI/UX 개선)
 
 ```
-홈 ─ 목적별 카드 4개 ─┬─ 우리 학과 취업률이 궁금해요 → 학과 현황
+홈 ─ 목적별 카드 5개 ─┬─ 우리 학과 살펴보기 → 학과 소개(#about, 학교 홈페이지 소개·홍보영상·졸업 후 진로)
+                      ├─ 우리 학과 취업률이 궁금해요 → 학과 현황
                       ├─ 어떤 직무가 나에게 맞을까요? → 직무 가이드 ① 분야 고르기 (관심사로 찾기)
                       ├─ 취업 준비를 어떻게 시작할까요? → 직무 가이드 ③ 준비 로드맵·④ 스펙 진단
                       └─ 지원할 기업을 찾고 있어요 → 채용·취업지원
+학과 소개 ⇄ 학과 현황 (두 화면 위 '학과 소개 | 취업 현황', 메뉴에서는 둘 다 '학과 현황' 탭. 고른 학과 유지)
 학과 현황 ─[나에게 맞는 직무 찾아보기]→ 직무 가이드 (학과 유지)
 직무 가이드 ─[관련 채용공고·교육과정 보기]→ 채용·취업지원 (고른 분야로 공고·훈련과정 거름)
 채용·취업지원 ─ 별 버튼 저장 ─[나의 취업 준비 확인하기]→ 나의 취업 준비(#my) → 다가오는 마감 → 구글 캘린더·.ics

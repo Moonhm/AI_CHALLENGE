@@ -8,7 +8,7 @@
 // work24: 고용24 중계 서버 함수 (저장소 맨 위 api/work24.py). 키는 Vercel 환경변수·.env 에 있다.
 // career: 수원대 진로취업 포털 채용공고 목록 (api/career.py, 키 없음)
 const API_ENDPOINTS = { work24: 'api/work24', career: 'api/career' };
-const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json', work24Areas: 'data/work24_areas.json', career: 'data/career.json', campus: 'data/career_programs.json' };
+const DATA_FILES = { stats: 'data/stats.json', groups: 'data/job_groups.json', graduates: 'data/graduates.json', work24: 'data/work24.json', work24Areas: 'data/work24_areas.json', career: 'data/career.json', campus: 'data/career_programs.json', deptIntro: 'data/dept_intro.json' };
 // 학과 취업 형태 막대의 표시 순서와 색 (이름은 stats.json deptColumns 와 같아야 함)
 const TYPES = [['4대보험 취업', '--s1'], ['프리랜서', '--s2'], ['1인 창업', '--s3'], ['개인 창작', '--s4'], ['해외 취업', '--s5']];
 const FAV_KEY = 'sunbae-eodiga.saved-jobs.v1';
@@ -32,6 +32,7 @@ const ICONS = {
   compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
   checklist: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   briefcase: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+  school: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
   arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
   'arrow-down': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
@@ -221,7 +222,50 @@ function fillDeptSelect(sel) {
   const cols = [...new Set(D.depts.map(d => d.college))];
   sel.innerHTML = cols.map(c => `<optgroup label="${esc(c)}">${D.depts.filter(d => d.college === c).map(d => `<option${d.dept === state.dept ? ' selected' : ''}>${esc(d.dept)}</option>`).join('')}</optgroup>`).join('');
 }
-function setDept(n) { state.dept = n; store.set('dept', n); $('#deptSel').value = n; $('#guideDept').value = n; $('#homeDept').value = n; renderDept(); renderGuide() }
+function setDept(n) { state.dept = n; store.set('dept', n); ['#deptSel', '#guideDept', '#homeDept', '#aboutDept'].forEach(s => $(s).value = n); renderDept(); renderGuide(); if (!$('#v-about').hidden) renderAbout() }
+
+/* 학과 소개 (#about, 메뉴에서는 '학과 현황' 탭 안): 수원대학교 홈페이지의 학과 소개를 보여주고 이 학과 취업 현황으로 잇는다.
+   자료는 data/dept_intro.json (backend/build_dept_intro.py 가 data/dept_pages.json 의 페이지에서 받음). 화면을 처음 열 때 불러온다.
+   학교 페이지 글은 그대로 옮기되 모두 esc() 로 넣는다 */
+let deptIntro = null;
+const SCHOOL_PAGE = n => 'https://www.suwon.ac.kr/index.html?menuno=' + encodeURIComponent(n);
+const ABOUT_CARDS = ['졸업 후 진로', '관련 자격·시험', '특별 프로그램', '동아리'];   // 카드로 보여줄 칸. 나머지는 '더 알아보기'에 접어 둔다
+const ABOUT_MORE = ['전공의 미래', '자랑거리', '해외 교류'];
+async function renderAbout() {
+  const el = $('#aboutBody');
+  if (!deptIntro) {
+    el.innerHTML = loadingBox('학과 소개를 불러오는 중…');
+    try { deptIntro = await fetch(DATA_FILES.deptIntro).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json() }) }
+    catch (e) { el.innerHTML = errorBox('학과 소개를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', 'about'); return }
+  }
+  const dept = state.dept, d = deptOf(dept), x = deptIntro.items[dept], p = d && pool(d);
+  const ext = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}${icon('external')}</a>`;
+  const body = s => s.paras.map(t => `<p>${esc(t)}</p>`).join('') + (s.items.length ? `<ul>${s.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
+  const stat = p && p.r != null
+    ? `<div class="about-stat">${icon('chart')}<span>${esc(dept)} 3년 합산 취업률 <b>${pct(p.r)}</b> · 학교 평균 ${pct(schoolPool)} · 최근 3년 졸업생 ${fmt(p.g)}명</span><a class="text-button" href="#dept">취업 현황 자세히${icon('arrow')}</a></div>` : '';
+  const when = deptIntro.updated ? `${+deptIntro.updated.slice(5, 7)}월 ${+deptIntro.updated.slice(8, 10)}일` : '';
+  const head = name => `<div class="about-head"><div><p class="about-college">${esc(d ? d.college : '')}</p><h2>${esc(dept)}</h2>${name && name !== dept ? `<p class="about-sub">학교 홈페이지 이름: ${esc(name)}</p>` : ''}</div>`
+    + (x && (x.location || x.tel) ? `<p class="about-contact">학과 사무실 ${esc([x.location, x.tel].filter(Boolean).join(' · '))}</p>` : '') + '</div>';
+  if (!x) {
+    el.innerHTML = `<div class="panel about">${head('')}<p class="status-box">${icon('info')} 수원대학교 홈페이지에서 이 학과의 소개 페이지를 찾지 못했습니다 (학과 개편 등). ${ext(deptIntro.source, '홈페이지 대학·학과 안내')}에서 확인해 보세요.</p>${stat}</div>`;
+    return;
+  }
+  const sec = t => x.sections.find(s => s.title === t);
+  const intro = sec('소개') || { paras: [], items: [] }, video = x.videos.find(v => /^[\w-]{6,}$/.test(v));
+  const first = intro.paras.slice(0, 2), rest = { paras: intro.paras.slice(2), items: intro.items };
+  const cards = ABOUT_CARDS.map(sec).filter(Boolean), more = ABOUT_MORE.map(sec).filter(Boolean);
+  el.innerHTML = `<div class="panel about">${head(x.name)}`
+    + `<div class="about-top${video ? '' : ' no-video'}"><div class="about-intro">${first.map(t => `<p>${esc(t)}</p>`).join('')}`
+    + (rest.paras.length || rest.items.length ? `<details class="about-more"><summary>소개 더 보기</summary>${body(rest)}</details>` : '') + '</div>'
+    + (video ? `<div class="about-video"><iframe src="https://www.youtube-nocookie.com/embed/${video}" title="${esc(x.name)} 홍보영상" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>` : '')
+    + `</div>${stat}`
+    + (cards.length ? `<div class="about-cards">${cards.map(s => `<section class="about-card"><h3>${esc(s.title)}</h3>${body(s)}</section>`).join('')}</div>` : '')
+    + (more.length ? `<details class="about-more"><summary>더 알아보기: ${more.map(s => esc(s.title)).join(' · ')}</summary>${more.map(s => `<h3>${esc(s.title)}</h3>${body(s)}`).join('')}</details>` : '')
+    + `<p class="about-src">출처: 수원대학교 홈페이지 학과 소개${when ? ` · ${when} 기준` : ''} · ${ext(SCHOOL_PAGE(x.menuno), '학교 홈페이지에서 보기')}`
+    + (x.more.length ? ` · 함께 보기: ${x.more.map(m => ext(SCHOOL_PAGE(m.menuno), m.name)).join(', ')}` : '')
+    + (x.videos.length > 1 ? ` · 다른 홍보영상: ${x.videos.slice(1).filter(v => /^[\w-]{6,}$/.test(v)).map((v, i) => ext('https://www.youtube.com/watch?v=' + v, `영상 ${i + 2}`)).join(', ')}` : '')
+    + '</p></div>';
+}
 
 // 화면 문구 속 숫자 (<span data-stat="...">) 를 데이터로 채운다
 function fillStats() {
@@ -1263,7 +1307,7 @@ function searchSaramin() {   // 수원대 공고 밖에서 더 찾고 싶을 때
 }
 
 /* ── 6. 이동(라우팅): 주소의 #home, #dept … 에 맞는 화면만 보인다 ─ */
-const VIEWS = ['home', 'paths', 'dept', 'guide', 'links', 'my'];
+const VIEWS = ['home', 'paths', 'about', 'dept', 'guide', 'links', 'my'];
 let pendingScroll = null;   // 다른 화면으로 옮긴 뒤 스크롤할 대상
 function route() {
   let h = location.hash.slice(1);
@@ -1273,8 +1317,10 @@ function route() {
   VIEWS.forEach(x => $('#v-' + x).hidden = x !== v);
   if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); if (!recState.seq) renderRecs(); loadJobs(); loadCampus(); linksContext(); }
   if (v === 'my') { if (!recState.seq) renderRecs(); renderMy() }
+  if (v === 'about') renderAbout();
   hideTip();
-  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
+  const tab = v === 'about' ? 'dept' : v;   // 학과 소개는 메뉴의 '학과 현황' 탭 안의 화면
+  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
   if (v === 'my') $('#savedNav').setAttribute('aria-current', 'page'); else $('#savedNav').removeAttribute('aria-current');
 }
 function scrollToTarget(target) { requestAnimationFrame(() => requestAnimationFrame(() => { const el = $(target); if (el) el.scrollIntoView({ block: 'start' }) })) }
@@ -1313,7 +1359,7 @@ function bindEvents() {
     const sc2 = e.target.closest('[data-scroll]');
     if (sc2) { scrollToTarget(sc2.dataset.scroll); const t = $(sc2.dataset.scroll); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }) } return }
     const rt = e.target.closest('[data-retry]');
-    if (rt) { ({ jobs: loadJobs, campus: loadCampus, programs: loadPrograms, training: loadTraining, home: renderHomeNow, recs: renderRecs })[rt.dataset.retry]?.(); return }
+    if (rt) { ({ jobs: loadJobs, campus: loadCampus, programs: loadPrograms, training: loadTraining, home: renderHomeNow, recs: renderRecs, about: renderAbout })[rt.dataset.retry]?.(); return }
     // 요약 지표·맞춤 추천: 누르면 해당 목록으로, 조건에 맞는 거르기 적용
     const sum = e.target.closest('[data-sum]');
     if (sum) { const k = sum.dataset.sum;
@@ -1374,6 +1420,7 @@ function bindEvents() {
   $('#programsFilter').onclick = e => { const b = e.target.closest('button[data-type]'); if (b) { live.programs.type = b.dataset.type; live.programs.all = false; drawLive('programs') } };
   $('#deptSel').onchange = e => setDept(e.target.value);
   $('#guideDept').onchange = e => setDept(e.target.value);
+  $('#aboutDept').onchange = e => setDept(e.target.value);
   $('#jobSeg').querySelectorAll('button').forEach(b => b.onclick = () => { state.jobKey = b.dataset.k; state.jobAll = false; renderJobs() });
   $('#jobSearch').oninput = () => { state.jobAll = false; renderJobs() };
   $('#jobMore').onclick = () => { state.jobAll = !state.jobAll; renderJobs() };
@@ -1393,7 +1440,7 @@ async function init() {
   }
   state = { dept: DEPT_ALIAS[store.get('dept')] || store.get('dept') || DEFAULT_DEPT, group: store.get('group') || DEFAULT_GROUP, jobKey: 'jobS', jobAll: false, indAll: false, hintsAll: '' };
   if (!deptOf(state.dept)) state.dept = deptOf(DEFAULT_DEPT) ? DEFAULT_DEPT : D.depts[0].dept;
-  fillDeptSelect($('#deptSel')); fillDeptSelect($('#guideDept'));
+  fillDeptSelect($('#deptSel')); fillDeptSelect($('#guideDept')); fillDeptSelect($('#aboutDept'));
   fillIcons(); fillGroupSelects();
   const headerH = () => document.documentElement.style.setProperty('--header-h', $('header').offsetHeight + 'px');
   headerH(); addEventListener('resize', headerH);

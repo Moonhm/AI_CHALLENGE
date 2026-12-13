@@ -51,7 +51,7 @@
 <main class="wrap">
 <p id="appStatus" class="note" role="status">자료를 불러오는 중입니다…</p>
 
-<!-- 0. 홈: 첫 화면 → 목적별 카드 4개 → 지금 지원·신청할 수 있는 것 → 내 관심 직무 → 데이터 신뢰 영역 → 자료 출처
+<!-- 0. 홈: 첫 화면 → 목적별 카드 5개 → 지금 지원·신청할 수 있는 것 → 내 관심 직무 → 데이터 신뢰 영역 → 자료 출처
      아이콘은 <span data-icon="이름"> 자리에 app.js 의 ICONS(SVG)를 넣는다 -->
 <section class="view" id="v-home" hidden>
   <div class="hero">
@@ -68,6 +68,7 @@
   <div class="home-section" aria-labelledby="purposeTitle">
     <h2 class="section-title em" id="purposeTitle">오늘은 어떤 정보가 필요한가요?</h2>
     <div class="purpose-grid">
+      <a class="purpose-card" href="#about"><span class="purpose-ico" data-icon="school"></span><div><h3>우리 학과 살펴보기</h3><p>학과 소개와 홍보영상, 졸업 후 진로를 한눈에 확인해 보세요.</p></div><span class="go">학과 소개<span data-icon="arrow"></span></span></a>
       <a class="purpose-card" href="#dept"><span class="purpose-ico" data-icon="chart"></span><div><h3>우리 학과 취업률이 궁금해요</h3><p>실제 졸업생의 취업률과 진출 현황을 확인해 보세요.</p></div><span class="go">학과 현황<span data-icon="arrow"></span></span></a>
       <a class="purpose-card" href="#guide" data-go-view="guide" data-go-target="#groupPanel"><span class="purpose-ico" data-icon="compass"></span><div><h3>어떤 직무가 나에게 맞을까요?</h3><p>관심 분야와 적성을 바탕으로 직무를 탐색해 보세요.</p></div><span class="go">직무 가이드<span data-icon="arrow"></span></span></a>
       <a class="purpose-card" href="#guide" data-go-view="guide" data-go-target="#roadmapPanel"><span class="purpose-ico" data-icon="checklist"></span><div><h3>취업 준비를 어떻게 시작할까요?</h3><p>목표 직무의 단계별 준비 로드맵과 자격증·활동 예시를 확인해 보세요.</p></div><span class="go">준비 로드맵·준비 현황<span data-icon="arrow"></span></span></a>
@@ -109,6 +110,7 @@
           <tr><td>직무 가이드</td><td>직무정보, 자격정보, 취업현황요약 시트 · 가상 졸업생 사례</td><td>학교 전체</td><td>직무 분야 묶음과 자격증 연결은 팀이 정한 규칙. 준비 로드맵은 가상 사례(시연용)를 분야별로 모은 숫자</td></tr>
           <tr><td>채용·취업지원</td><td>고용24 Open API (고용센터 취업특강·프로그램, 국민내일배움카드 훈련과정)</td><td>전국·지역별</td><td>실시간, 연결이 안 되면 미리 받아 둔 자료 (제목 옆에 받은 날 표시)</td></tr>
           <tr><td>채용·취업지원</td><td>수원대 진로취업 포털 학교제공채용정보·진로취업 비교과프로그램 (로그인 없이 보이는 화면)</td><td>학교</td><td>마감 전 공고·신청 중인 프로그램 목록은 실시간, 공고의 직무·업종 등 상세는 미리 받아 둔 자료</td></tr>
+          <tr><td>학과 소개</td><td>수원대학교 홈페이지 입학/교육 &gt; 대학 &gt; 학과소개 (전공 소개·홍보영상·졸업 후 진로·관련 자격)</td><td>학과별</td><td>미리 받아 둔 자료 (화면에 받은 날 표시)</td></tr>
         </tbody>
       </table>
     </div>
@@ -138,7 +140,24 @@
 </section>
 
 <!-- 1. 학과 현황 (그래프 설명·인사이트·출처는 app.js renderDept 가 실제 자료로 계산해 채운다) -->
+<!-- 학과 소개 (#about): 수원대학교 홈페이지의 학과 소개. 메뉴에서는 '학과 현황' 탭 안의 화면 (위의 '학과 소개 | 취업 현황'으로 오간다)
+     자료는 backend/build_dept_intro.py 가 data/dept_pages.json 의 페이지를 받아 만든 data/dept_intro.json, 화면은 app.js renderAbout -->
+<section class="view" id="v-about" hidden>
+  <div class="subtabs" role="group" aria-label="학과 현황 보기"><a href="#about" aria-current="page">학과 소개</a><a href="#dept">취업 현황</a></div>
+  <div>
+    <h1>우리 학과 살펴보기</h1>
+    <p class="lede">수원대학교 홈페이지의 학과 소개를 한곳에 모았습니다. 학과를 고르면 소개와 홍보영상, 졸업 후 진로, 관련 자격을 보고 취업 현황까지 이어서 볼 수 있습니다.</p>
+  </div>
+  <div class="controls"><div><label class="lbl" for="aboutDept">학과 선택</label><select id="aboutDept"></select></div></div>
+  <div id="aboutBody" aria-live="polite"></div>
+  <div class="next-step">
+    <p><b>다음 단계: 우리 학과 취업 현황</b><small>고른 학과(<span data-dept-name></span>) 졸업생의 취업률과 취업 형태를 학교 전체와 비교해 봅니다.</small></p>
+    <div class="btn-row"><a class="btn solid" href="#dept">취업 현황 보기<span data-icon="arrow"></span></a></div>
+  </div>
+</section>
+
 <section class="view" id="v-dept" hidden>
+  <div class="subtabs" role="group" aria-label="학과 현황 보기"><a href="#about">학과 소개</a><a href="#dept" aria-current="page">취업 현황</a></div>
   <div>
     <h1>우리 학과 취업 현황</h1>
     <p class="lede">학과를 고르면 최근 3개년 졸업생의 취업률과 취업 형태를 학교 전체와 비교해 보여줍니다. <span class="chip real">실제 데이터 · 대학 공시</span></p>
