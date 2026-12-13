@@ -593,6 +593,7 @@ h2 small.count{font-size:14px;color:var(--muted);font-weight:normal;margin-left:
 .group-hints{margin-top:14px}
 .group-hints .lbl{margin-bottom:6px}
 .hint-list{display:flex;flex-wrap:wrap;gap:8px}
+.hint-list .hint-more{align-self:center;min-height:42px;padding:0 6px}
 .save-btn{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:6px 14px 6px 10px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--surface);font:inherit;font-size:14.5px;color:var(--fg);cursor:pointer}
 .save-btn .icon{color:#66717d;width:18px;height:18px}
 .save-btn .save-state{font-size:12.5px;color:var(--accent);padding-left:8px;border-left:1px solid var(--line)}

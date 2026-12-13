@@ -185,7 +185,11 @@ function openSaved(item) {
     state.jobKey = ['jobL', 'jobM', 'jobS'].includes(item.level) ? item.level : 'jobS';
     state.jobAll = false; $('#jobSearch').value = item.name; renderJobs(); navigateTo('paths', '#jobBars');
   } else if (item.kind === 'recommend') {
-    if (GROUPS.some(g => g.id === item.group)) { state.group = item.group; store.set('group', state.group); renderGuide(); }
+    const g = GROUPS.find(g => g.id === item.group);
+    if (g) {   // 저장한 직무가 '더 보기' 안쪽에 있으면 펼쳐서 보이게
+      state.group = g.id; store.set('group', g.id);
+      state.hintsAll = groupJobs(g).indexOf(item.name) >= GUIDE_JOBS ? g.id : ''; renderGuide();
+    }
     navigateTo('guide', '#groupPanel');
   } else if (item.kind === 'case' && deptOf(item.dept)) {
     setDept(item.dept); $('#caseCompany').value = ''; $('#caseYear').value = ''; $('#caseQuery').value = item.name;
@@ -375,7 +379,11 @@ function renderGuide() {
   $('#groupChips').innerHTML = GROUPS.map(x => `<button data-g="${x.id}" aria-pressed="${x.id === g.id}">${esc(x.name)}</button>`).join('');
   $('#groupChips').querySelectorAll('button').forEach(b => b.onclick = () => { state.group = b.dataset.g; store.set('group', b.dataset.g); renderGuide() });
   $('#groupPicked').innerHTML = `선택한 분야: <b>${esc(g.name)}</b>`;
-  $('#groupHints').innerHTML = `<p class="lbl">이 분야 대표 직무 · 관심 직무로 저장하면 채용·취업지원의 맞춤 추천에 쓰입니다</p><div class="hint-list">${g.hints.map(n => saveBtn(recFav(n, g.id))).join('')}</div>`;
+  // 이 분야 대표 직무: 처음 GUIDE_JOBS 개, 나머지는 '더 보기' (펼친 상태는 분야를 바꾸면 접힌다)
+  const names = groupJobs(g), all = state.hintsAll === g.id;
+  $('#groupHints').innerHTML = `<p class="lbl">이 분야 대표 직무 · 관심 직무로 저장하면 채용·취업지원의 맞춤 추천에 쓰입니다</p><div class="hint-list">${(all ? names : names.slice(0, GUIDE_JOBS)).map(n => saveBtn(recFav(n, g.id))).join('')}`
+    + `${names.length > GUIDE_JOBS ? `<button type="button" class="text-button hint-more" id="hintMore" aria-expanded="${all}">${all ? '접기' : `+${names.length - GUIDE_JOBS}개 더 보기`}</button>` : ''}</div>`;
+  if ($('#hintMore')) $('#hintMore').onclick = () => { state.hintsAll = all ? '' : g.id; renderGuide(); $('#hintMore').focus() };
   $('#fieldTitle').textContent = `${g.name} 분야 살펴보기`;
   document.querySelectorAll('[data-group-name]').forEach(el => el.textContent = g.name);
   const jobs = g.jobs.filter(j => jobMap[j]).map(j => [j, jobMap[j]]).sort((a, b) => b[1] - a[1]);
@@ -444,18 +452,25 @@ function renderSpec() {
 // 관심사 추천에서 분야마다 보여줄 직무 (최대 REC_JOBS 개). 순서: 입력 낱말(또는 아래 이어 주는 말)이 이름에 든 직무
 // → 대표 직무(hints) → 이 분야 가상 예시에 나온 직무(caseJobs, 많이 나온 순, 끝 낱말이 겹치지 않게 골고루). 순서만 정할 뿐 적합성 판단은 아니다
 const REC_JOBS = 6;
+const GUIDE_JOBS = 8;   // 직무 가이드 '이 분야 대표 직무'에서 처음 보여줄 개수 (나머지는 '더 보기')
 const NAME_STEMS = {   // 관심사 낱말이 직무 이름에 그대로 없을 때 이어 주는 말 (예: 그림 → 디자이너)
   그림: ['디자인', '디자이너', '일러스트'], 미술: ['미술', '디자인', '디자이너', '일러스트'], 요리: ['식음료', '조리', '급식', '영양'], 음식: ['식음료', '급식', '영양'],
   외국어: ['해외', '글로벌', '번역', '현지화', '국제'], 영어: ['영어', '해외', '글로벌'], 일본어: ['일본'], 중국어: ['중국'], 여행: ['여행', '관광'],
   숫자: ['분석', '회계', '재무', '통계'], 수학: ['분석', '통계', '데이터'], 코딩: ['개발'], 프로그래밍: ['개발'], 컴퓨터: ['개발', '시스템'],
   운동: ['운동', '체육', '트레이너'], 스포츠: ['스포츠', '운동', '체육', '트레이너'], 상담: ['상담', '복지'], 사람: ['복지', '고객', '상담', '교육'], 음악: ['음악', '국악', '반주', '보컬'],
 };
-function recJobs(g, words) {
+// 분야의 직무 후보 전체: 대표 직무(hints) → 가상 예시 직무(caseJobs, 위 순서). 직무 가이드 '이 분야 대표 직무'와 관심사 추천이 함께 쓴다
+function groupJobs(g) {
   const freq = SIM.reduce((a, r) => (CASE_GROUP[r.job] === g.id && (a[r.job] = (a[r.job] || 0) + 1), a), {});
   const cases = [...(g.caseJobs || [])].sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
   const tail = n => n.split(/[\s·]+/).pop(), seen = new Set(g.hints.map(tail));
   const spread = [...cases.filter(n => !seen.has(tail(n)) && seen.add(tail(n))), ...cases];   // 끝 낱말(디자이너·콘텐츠 …)이 다른 것부터
-  const pool = [...new Set([...g.hints, ...spread])];
+  // '영상편집'·'영상 편집', '데이터 분석가'·'데이터 분석', '사회복지'·'사회복지사'처럼 띄어쓰기나 끝 글자(가·사·자)만 다른 것은 앞의 것 하나만
+  const key = n => n.replace(/\s+/g, '').replace(/[가사자]$/, ''), names = new Set();
+  return [...g.hints, ...spread].filter(n => !names.has(key(n)) && names.add(key(n)));
+}
+function recJobs(g, words) {
+  const pool = groupJobs(g);
   const related = n => words.filter(w => w.length > 1 && [w, ...(NAME_STEMS[w] || [])].some(t => hasWord(n, t)));
   return [...new Set([...pool.filter(n => related(n).length), ...pool])].slice(0, REC_JOBS).map(n => ({ n, w: related(n) }));
 }
@@ -1368,7 +1383,7 @@ async function init() {
       : '인터넷 연결을 확인한 뒤 다시 시도해 주세요.'}<br><button type="button" class="btn" onclick="location.reload()">${icon('reset')}다시 시도</button></div>`;
     return;
   }
-  state = { dept: DEPT_ALIAS[store.get('dept')] || store.get('dept') || DEFAULT_DEPT, group: store.get('group') || DEFAULT_GROUP, jobKey: 'jobS', jobAll: false, indAll: false };
+  state = { dept: DEPT_ALIAS[store.get('dept')] || store.get('dept') || DEFAULT_DEPT, group: store.get('group') || DEFAULT_GROUP, jobKey: 'jobS', jobAll: false, indAll: false, hintsAll: '' };
   if (!deptOf(state.dept)) state.dept = deptOf(DEFAULT_DEPT) ? DEFAULT_DEPT : D.depts[0].dept;
   fillDeptSelect($('#deptSel')); fillDeptSelect($('#guideDept'));
   fillIcons(); fillGroupSelects();
