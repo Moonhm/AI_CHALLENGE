@@ -291,7 +291,7 @@ function renderHome() {
   const notes = D.deptYears.map(y => y.note.replace(/\s*졸업$/, ''));   // 예: '21.8·22.2'
   const span = `${notes[0].split('·')[0]}~${notes[notes.length - 1].split('·').pop()} 졸업생`;
   $('#trustStats').innerHTML = [
-    ['수원대 취업 통계 (대학 공시)', `${D.schoolDeptCount || D.depts.length}개 학과·전공`, `3개년 합산 취업률 <b>${pct(schoolPool)}</b>`, `출처: 대학 공시 취업현황 · ${D.meta.deptPeriod}`],
+    ['수원대 취업 통계 (대학 공시)', `${D.depts.length}개 학과·전공`, `3개년 합산 취업률 <b>${pct(schoolPool)}</b>`, `출처: 대학 공시 취업현황 · ${D.meta.deptPeriod}`],
     ['3개년 취업 데이터', `취업자 ${fmt(employed)}명`, `취업대상자 ${fmt(target)}명 · ${span}`, '건강보험·국세 DB 연계, 각 공시연도 전년 12월 31일 기준'],
     ['학교 전체 분석 대상자', `${fmt(PATH_TOTAL)}명`, '기업 유형·산업·직무·근무 지역·급여', `출처: 취업현황자료 · ${D.meta.pathPeriod} · <a href="#paths">진출 지도 보기</a>`],
     ['외부 데이터 연계', '고용24 Open API', '고용센터 프로그램·국민내일배움카드 훈련과정 + 수원대 진로취업 포털 채용공고·교내 프로그램', '실시간 연결, 연결이 안 되면 미리 받아 둔 자료 (받은 날 표시)'],

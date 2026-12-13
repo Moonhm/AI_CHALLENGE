@@ -25,8 +25,8 @@ OUT = os.path.join(ROOT, "frontend", "data")
 DEPT_RENAME = {"데이터과학부(수학과+응용통계학과)": "AI데이터과학부", "바이오싸이언스": "바이오사이언스"}
 # 하나로 합쳐 보여줄 학과 (원본 이름 → 합칠 학과). 원본은 그대로 두고 화면용 자료만 합친다 (app.js DEPT_ALIAS 에도 넣는다).
 # 학과 화면의 취업 숫자는 해마다 두 학과의 평균을 정수로 반올림한 것 (2026-12 요청, merge_row).
-# 학교 전체 숫자(학교 평균 취업률·취업자 합계·학과 수)는 합치기 전 원본으로 계산해 schoolY·schoolDeptCount 로 따로 넣는다.
-# 가상 졸업생 사례는 합칠 학과로 옮긴다.
+# 학교 전체 숫자(학교 평균 취업률·취업자 합계)는 합치기 전 원본으로 계산해 schoolY 로 따로 넣는다 (학과 수는 합친 뒤 개수).
+# 가상 졸업생 사례는 합칠 학과(행정학과) 것만 남기고 합쳐지는 학과(야간) 사례는 뺀다 (학과별 15건 유지).
 DEPT_MERGE = {"행정학과(야간)": "행정학과"}
 
 # 엑셀 머리글 → 화면 코드에서 쓰는 이름. 엑셀 열 순서가 바뀌어도 머리글 글자만 같으면 된다.
@@ -157,7 +157,6 @@ def build_stats():
             raise DataError(f"school_stats.json toeic 에 '{need}' 줄이 필요합니다.")
     # 학교 전체 합계는 합치기 전 원본으로 (화면 app.js 의 schoolY)
     s["schoolY"] = [[sum(d["y"][k][i] for d in s["depts"]) for i in range(ncol)] for k in range(nyear)]
-    s["schoolDeptCount"] = len(s["depts"])
     for src, dst in DEPT_MERGE.items():
         a = next((d for d in s["depts"] if d["dept"] == dst), None)
         b = next((d for d in s["depts"] if d["dept"] == src), None)
@@ -218,7 +217,8 @@ def build_graduates(stats):
             continue  # 빈 줄
         r = {k: clean(raw[i]) if i < len(raw) else None for k, i in idx.items()}
         r["dept"] = DEPT_RENAME.get(r["dept"], r["dept"])
-        r["dept"] = DEPT_MERGE.get(r["dept"], r["dept"])
+        if r["dept"] in DEPT_MERGE:   # 합쳐지는 학과의 가상 사례는 뺀다 (합칠 학과의 사례만으로 학과별 15건)
+            continue
         where = f"엑셀 {n}행({r['id']})"
         if not r["id"]:
             raise DataError(f"엑셀 {n}행: 가상 ID 가 비어 있습니다.")

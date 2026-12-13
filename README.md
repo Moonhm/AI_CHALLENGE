@@ -49,7 +49,7 @@ AI_CHALLENGE/
 | 학과 소개 (`#about`, 메뉴에서는 '학과 현황' 탭 안. 위의 '학과 소개 \| 취업 현황'으로 오감) | 학과 → 학교 페이지 짝은 `data/dept_pages.json`, 받아 오기는 `python3 backend/build_dept_intro.py` (→ `frontend/data/dept_intro.json`), 화면은 `app.js` 의 `renderAbout`·`ABOUT_CARDS`, 디자인은 `style.css` 22번 구역. 홈 첫 카드 '우리 학과 살펴보기'가 여기로 온다 |
 | 가상 졸업생 사례 | `data/수원대_학과별_가상졸업생_840명.xlsx` |
 | 학과별 취업률, 진출 분야, 자격증, 급여 등 통계 | `data/school_stats.json` |
-| 학과 이름 바꾸기·합치기 (원본은 그대로 두고 화면에서만) | `backend/build_data.py` 의 `DEPT_RENAME`(예: 바이오싸이언스 → 바이오사이언스)·`DEPT_MERGE`(행정학과(야간) → 행정학과, 학과 화면 숫자는 두 학과의 연도별 평균을 정수로 반올림(취업자 합계를 먼저 반올림해 취업률이 부풀지 않게, `merge_row`), 학교 전체 숫자는 합치기 전 원본으로 계산한 `schoolY`), 그리고 `frontend/js/app.js` 의 `DEPT_ALIAS`(예전 이름으로 저장된 선택 옮기기)와 `data/dept_pages.json` 도 같이 고친다. 고친 뒤 미리보기 서버를 껐다 켠다 (켜 둔 서버는 예전 규칙으로 자료를 다시 만든다) |
+| 학과 이름 바꾸기·합치기 (원본은 그대로 두고 화면에서만) | `backend/build_data.py` 의 `DEPT_RENAME`(예: 바이오싸이언스 → 바이오사이언스)·`DEPT_MERGE`(행정학과(야간) → 행정학과, 학과 화면 숫자는 두 학과의 연도별 평균을 정수로 반올림(취업자 합계를 먼저 반올림해 취업률이 부풀지 않게, `merge_row`), 학교 전체 취업률·취업자 수는 합치기 전 원본으로 계산한 `schoolY`, 가상 졸업생 사례는 합칠 학과 것 15건만 남김), 그리고 `frontend/js/app.js` 의 `DEPT_ALIAS`(예전 이름으로 저장된 선택 옮기기)와 `data/dept_pages.json` 도 같이 고친다. 고친 뒤 미리보기 서버를 껐다 켠다 (켜 둔 서버는 예전 규칙으로 자료를 다시 만든다) |
 | 직무 가이드 분야, 관심사로 직무 찾기 낱말 | `data/job_groups.json` (관심사 추천은 `keywords`, 채용공고 맞추기는 `jobKeywords`, 훈련과정은 `trainKeywords`) |
 | 직무 가이드 '이 분야 대표 직무' (관심 직무로 저장하는 버튼) | `data/job_groups.json` 의 `hints` 를 먼저, 이어서 `caseJobs` (가상 예시에 많이 나온 순). 순서는 `frontend/js/app.js` 의 `groupJobs`, 처음 보여줄 개수는 `GUIDE_JOBS` (나머지는 '더 보기') |
 | 직무 가이드 준비 로드맵 | 가상 졸업생 직무 → 분야 연결은 `data/job_groups.json` 의 `caseJobs`, 집계·문구는 `frontend/js/app.js` 의 `renderRoadmap` (엑셀에 새 직무를 넣으면 `caseJobs` 에도 넣는다. 빠지면 빌드가 경고) |
