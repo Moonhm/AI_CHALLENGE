@@ -528,14 +528,23 @@ const PGM_LABEL = Object.fromEntries(PGM_TOPICS.map(([k, label]) => [k, label]))
 PGM_LABEL.youth = '청년 대상';   // 거르기 버튼에만 쓰는 특별 항목 (카드에는 노란 '청년' 표시)
 const pgmTopic = x => { const s = x.title + ' ' + x.category; return (PGM_TOPICS.find(([, , words]) => words.some(w => s.includes(w))) || PGM_TOPICS[PGM_TOPICS.length - 1])[0] };
 const pgmIs = (x, key) => key === 'youth' ? x.youth : pgmTopic(x) === key;
+// 카드를 누르면 고용24 '구직자취업역량 강화프로그램' 목록을 그 고용센터·시작일로 걸러 새 창에 연다.
+// Open API 에는 프로그램마다의 주소가 없고, 상세·신청 화면은 로그인해야 열려서 목록으로 보낸다 (보통 1~3건, 그중 '참가신청').
+// openClose=ALL: 고용24 기본값은 '접수중'만이라, 접수가 끝난 프로그램은 빠진 빈 목록이 된다
+const pgmLink = x => {
+  const o = work24Areas.programs.find(o => o.centers.some(([, n]) => n === x.center));
+  const q = { searchYn: 'Y', openClose: 'ALL', eventStdtFrom: x.start, eventStdtTo: x.start };
+  if (o) Object.assign(q, { topOrgCd: o.code, orgCd: o.centers.find(([, n]) => n === x.center)[0] });
+  return 'https://www.work24.go.kr/wk/b/a/1120/empSchdInviteCtrList.do?' + new URLSearchParams(q);
+};
 const LIVE_ROW = {
   programs: x => {
     const t = pgmTopic(x), multi = x.end && x.end !== x.start;
     const days = multi ? Math.round((new Date(x.end) - new Date(x.start)) / 864e5) + 1 : 1;
-    return `<article class="pgm-card ${t}"><div class="pgm-date"><b>${+x.start.slice(5, 7)}.${+x.start.slice(8, 10)}</b><span>${wd(x.start)}요일</span>${multi ? `<small>~ ${+x.end.slice(5, 7)}.${+x.end.slice(8, 10)}</small>` : ''}</div>`
+    return `<a class="pgm-card ${t}" href="${esc(pgmLink(x))}" target="_blank" rel="noopener" title="고용24에서 이 프로그램 보기·신청 (새 창)"><div class="pgm-date"><b>${+x.start.slice(5, 7)}.${+x.start.slice(8, 10)}</b><span>${wd(x.start)}요일</span>${multi ? `<small>~ ${+x.end.slice(5, 7)}.${+x.end.slice(8, 10)}</small>` : ''}</div>`
       + `<div><div class="pgm-top"><span class="pgm-tag">${PGM_LABEL[t]}</span>${x.youth ? '<span class="pgm-tag youth">청년</span>' : ''}<span>${esc(x.time)}${multi ? ` 시작 · ${days}일 과정` : x.hours ? ' · ' + esc(x.hours) : ''}</span></div>`
       + `<h3>${esc(x.title)}</h3><p class="pgm-center">${esc(x.center)}${x.category !== '취업특강' ? ' · ' + esc(x.category) : ''}</p>`
-      + `${x.target ? `<p>대상: ${esc(x.target)}</p>` : ''}${x.place ? `<p>장소: ${esc(x.place)}</p>` : ''}</div></article>`;
+      + `${x.target ? `<p>대상: ${esc(x.target)}</p>` : ''}${x.place ? `<p>장소: ${esc(x.place)}</p>` : ''}<p class="pgm-go">고용24에서 보기·신청${icon('external')}</p></div></a>`;
   },
   training: x => `<article class="live-item"><div class="live-when"><b>${md(x.start)}</b><span>시작</span><span>${x.end ? '~ ' + md(x.end) : ''}</span></div>`
     + `<div><h3>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</h3><p>${esc(x.institution)}${x.address ? ' · ' + esc(x.address) : ''}</p>`
