@@ -368,7 +368,7 @@ function renderJobs() {
   $('#jobFilterState').innerHTML = `<span>보기: <strong>${JOB_LEVEL[state.jobKey]}</strong>${q ? ` · 검색어 <strong>'${esc(q)}'</strong>` : ''} · <strong>${fmt(Math.min(rows.length, n))}</strong>개 표시 (전체 ${fmt(n)}개)</span>`
     + (changed ? `<button type="button" class="text-button" id="jobReset">${icon('reset')}초기화</button>` : '');
   const sum = all.reduce((a, r) => a + r[1], 0);
-  $('#jobInsight').innerHTML = all.length ? `${icon('info')}<span>${q ? `'${esc(q)}'가 들어간 ${JOB_LEVEL[state.jobKey]} ${fmt(all.length)}개에 ${fmt(sum)}명(${pct(sum / jobTotal)})이 취업했습니다. ` : ''}가장 많은 ${JOB_LEVEL[state.jobKey]} 직무는 <b>${esc(all[0][0])}</b>(${fmt(all[0][1])}명, ${pct(all[0][1] / jobTotal)})입니다.</span>` : '';
+  $('#jobInsight').innerHTML = all.length ? `${icon('info')}<span>${q ? `'${esc(q)}'가 들어간 ${JOB_LEVEL[state.jobKey]} ${fmt(all.length)}개에 ${fmt(sum)}명(${pct(sum / jobTotal)})이 취업했습니다. ` : ''}가장 많은 ${JOB_LEVEL[state.jobKey]}${state.jobKey === 'jobS' ? '는' : '은'} <b>${esc(all[0][0])}</b>(${fmt(all[0][1])}명, ${pct(all[0][1] / jobTotal)})입니다.</span>` : '';
   $('#jobInsight').hidden = !all.length;
   $('#jobTotal').textContent = fmt(jobTotal);
   document.querySelectorAll('#jobSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state.jobKey));
