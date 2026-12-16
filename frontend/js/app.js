@@ -237,15 +237,23 @@ function setDept(n) { state.dept = n; store.set('dept', n); ['#deptSel', '#guide
 /* 학과 소개 (#about, 메뉴에서는 '학과 현황' 탭 안): 수원대학교 홈페이지의 학과 소개를 보여주고 이 학과 취업 현황으로 잇는다.
    자료는 data/dept_intro.json (backend/build_dept_intro.py 가 data/dept_pages.json 의 페이지에서 받음). 화면을 처음 열 때 불러온다.
    학교 페이지 글은 그대로 옮기되 모두 esc() 로 넣는다 */
-let deptIntro = null;
+let deptIntro = null, deptIntroP = null;
+// 학과 소개 자료는 처음 필요할 때 한 번만 받는다 (학과 소개·취업 현황 두 화면이 같이 쓴다). 실패하면 다음에 다시 시도
+const loadDeptIntro = () => deptIntroP ||= fetch(DATA_FILES.deptIntro).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json() })
+  .then(j => deptIntro = j).catch(e => { deptIntroP = null; throw e });
+// 졸업 후 진로: 학교 홈페이지 글의 '분야: 직업들' 줄을 칸으로 나눠 보여준다 (분야 이름이 없는 줄은 글만)
+function careersHTML(s) {
+  const cell = t => { const m = /^([^:：]{2,20}?)\s*[:：]\s*(.+)$/.exec(t); return `<li class="career-item">${m ? `<b>${esc(m[1])}</b><span>${esc(m[2])}</span>` : `<span>${esc(t)}</span>`}</li>` };
+  return s.paras.map(t => `<p class="career-para">${esc(t)}</p>`).join('') + (s.items.length ? `<ul class="career-grid">${s.items.map(cell).join('')}</ul>` : '');
+}
 const SCHOOL_PAGE = n => 'https://www.suwon.ac.kr/index.html?menuno=' + encodeURIComponent(n);
-const ABOUT_CARDS = ['졸업 후 진로', '관련 자격·시험', '특별 프로그램', '동아리'];   // 카드로 보여줄 칸. 나머지는 '더 알아보기'에 접어 둔다
+const ABOUT_CARDS = ['관련 자격·시험', '특별 프로그램', '동아리'];   // 카드로 보여줄 칸. '졸업 후 진로'는 맨 위에 따로, 나머지는 '더 알아보기'에 접어 둔다
 const ABOUT_MORE = ['전공의 미래', '자랑거리', '해외 교류'];
 async function renderAbout() {
   const el = $('#aboutBody');
   if (!deptIntro) {
     el.innerHTML = loadingBox('학과 소개를 불러오는 중…');
-    try { deptIntro = await fetch(DATA_FILES.deptIntro).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json() }) }
+    try { await loadDeptIntro() }
     catch (e) { el.innerHTML = errorBox('학과 소개를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', 'about'); return }
   }
   const dept = state.dept, d = deptOf(dept), x = deptIntro.items[dept], p = d && pool(d);
@@ -263,14 +271,17 @@ async function renderAbout() {
   const sec = t => x.sections.find(s => s.title === t);
   const intro = sec('소개') || { paras: [], items: [] }, video = x.videos.find(v => /^[\w-]{6,}$/.test(v));
   const first = intro.paras.slice(0, 2), rest = { paras: intro.paras.slice(2), items: intro.items };
-  const cards = ABOUT_CARDS.map(sec).filter(Boolean), more = ABOUT_MORE.map(sec).filter(Boolean);
+  const cards = ABOUT_CARDS.map(sec).filter(Boolean), more = ABOUT_MORE.map(sec).filter(Boolean), careers = sec('졸업 후 진로');
+  // 순서: 학과 이름 → 졸업 후 진로(어디로 취업하나) → 소개·홍보영상 → 자격·프로그램 카드 → 취업률 숫자 → 출처
   el.innerHTML = `<div class="panel about">${head(x.name)}`
+    + (careers ? `<section class="careers"><h3>${icon('briefcase')}졸업 후 이런 곳으로 진출해요</h3>${careersHTML(careers)}</section>` : '')
     + `<div class="about-top${video ? '' : ' no-video'}"><div class="about-intro">${first.map(t => `<p>${esc(t)}</p>`).join('')}`
     + (rest.paras.length || rest.items.length ? `<details class="about-more"><summary>소개 더 보기</summary>${body(rest)}</details>` : '') + '</div>'
     + (video ? `<div class="about-video"><iframe src="https://www.youtube-nocookie.com/embed/${video}" title="${esc(x.name)} 홍보영상" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>` : '')
-    + `</div>${stat}`
+    + '</div>'
     + (cards.length ? `<div class="about-cards">${cards.map(s => `<section class="about-card"><h3>${esc(s.title)}</h3>${body(s)}</section>`).join('')}</div>` : '')
     + (more.length ? `<details class="about-more"><summary>더 알아보기: ${more.map(s => esc(s.title)).join(' · ')}</summary>${more.map(s => `<h3>${esc(s.title)}</h3>${body(s)}`).join('')}</details>` : '')
+    + stat
     + `<p class="about-src">출처: 수원대학교 홈페이지 학과 소개${when ? ` · ${when} 기준` : ''} · ${ext(SCHOOL_PAGE(x.menuno), '학교 홈페이지에서 보기')}`
     + (x.more.length ? ` · 함께 보기: ${x.more.map(m => ext(SCHOOL_PAGE(m.menuno), m.name)).join(', ')}` : '')
     + (x.videos.length > 1 ? ` · 다른 홍보영상: ${x.videos.slice(1).filter(v => /^[\w-]{6,}$/.test(v)).map((v, i) => ext('https://www.youtube.com/watch?v=' + v, `영상 ${i + 2}`)).join(', ')}` : '')
@@ -307,8 +318,21 @@ function renderHome() {
   ].map(([k, v, d, src]) => `<div class="trust-item"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d}</span><span class="src">${src}</span></div>`).join('');
 }
 
+// 취업 현황 맨 위 '졸업 후 진로' (학교 홈페이지 학과 소개). 숫자보다 먼저 어디로 취업하는지 보여준다. 자료가 없는 학과는 칸을 숨긴다
+async function renderDeptCareers() {
+  const el = $('#deptCareers'), dept = state.dept;
+  if ($('#v-dept').hidden) return;   // 취업 현황 화면을 열 때 그린다 (홈에서는 학과 소개 자료를 받지 않는다)
+  try { await loadDeptIntro() } catch (e) { el.hidden = true; return }
+  if (dept !== state.dept) return;   // 불러오는 사이 학과가 바뀌었으면 새 학과의 호출이 그린다
+  const x = deptIntro.items[dept], s = x && x.sections.find(t => t.title === '졸업 후 진로');
+  el.hidden = !s;
+  if (!s) return;
+  el.innerHTML = `<div class="headrow"><h2>${icon('briefcase')}${esc(dept)} 졸업 후 이런 곳으로 진출해요</h2><a class="text-button" href="#about">학과 소개 자세히${icon('arrow')}</a></div>`
+    + careersHTML(s) + `<p class="chart-source">출처: 수원대학교 홈페이지 학과 소개 '졸업 후 진로'</p>`;
+}
 function renderDept() {
   renderCases();
+  renderDeptCareers();
   const d = deptOf(state.dept), p = pool(d), last = d.y[d.y.length - 1], lastYear = D.deptYears[D.deptYears.length - 1];
   const target = COL['취업대상자'];
   kpis($('#deptKpis'), [
@@ -1341,6 +1365,7 @@ function route() {
   if (v === 'links' && !liveStarted) { liveStarted = true; initLive(); if (!recState.seq) renderRecs(); loadJobs(); loadCampus(); linksContext(); }
   if (v === 'my') { if (!recState.seq) renderRecs(); renderMy() }
   if (v === 'about') renderAbout();
+  if (v === 'dept') renderDeptCareers();
   hideTip();
   const tab = v === 'about' ? 'dept' : v;   // 학과 소개는 메뉴의 '학과 현황' 탭 안의 화면
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });

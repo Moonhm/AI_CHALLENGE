@@ -166,9 +166,12 @@
   <div class="subtabs" role="group" aria-label="학과 현황 보기"><a href="#about">학과 소개</a><a href="#dept" aria-current="page">취업 현황</a></div>
   <div>
     <h1>우리 학과 취업 현황</h1>
-    <p class="lede">학과를 고르면 최근 3개년 졸업생의 취업률과 취업 형태를 학교 전체와 비교해 보여줍니다. <span class="chip real">실제 데이터 · 대학 공시</span></p>
+    <p class="lede">학과를 고르면 졸업 후 진출 분야를 먼저 보여주고, 최근 3개년 졸업생의 취업률과 취업 형태를 학교 전체와 비교해 보여줍니다. <span class="chip real">실제 데이터 · 대학 공시</span></p>
   </div>
   <div class="controls"><div><label class="lbl" for="deptSel">학과 선택</label><select id="deptSel"></select></div><span id="sampleChip"></span></div>
+  <!-- 졸업 후 진로: 학교 홈페이지 학과 소개 (app.js renderDeptCareers). 숫자는 그 아래 -->
+  <div class="panel careers-panel" id="deptCareers" aria-live="polite" hidden></div>
+  <h2 class="section-title dept-num-title">최근 3년 취업 현황</h2>
   <p class="insight" id="deptInsight" aria-live="polite"></p>
   <p class="note insight-caution">취업률은 학과 규모, 진학·자영업 등 진로 특성, 조사 시점 같은 여러 요인의 영향을 받습니다. 교육의 질이나 개인의 취업 가능성을 뜻하지 않습니다.</p>
   <div class="kpis" id="deptKpis"></div>

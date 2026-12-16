@@ -708,3 +708,16 @@ h2 small.count{font-size:14px;color:var(--muted);font-weight:normal;margin-left:
   .mentor-ico{width:40px;height:40px}
   .mentor-go{width:100%;justify-content:center}
 }
+
+/* 24. 졸업 후 진로 (학과 소개 맨 위 .careers, 취업 현황 맨 위 #deptCareers). 학교 홈페이지 글의 '분야: 직업들' 한 줄이 칸 하나 (app.js careersHTML) */
+.careers{display:grid;gap:12px;padding:18px 20px;background:var(--accent-soft);border-radius:var(--radius)}
+.careers h3,.careers-panel h2{display:flex;align-items:center;gap:8px;margin:0;font-size:19px;color:var(--accent)}
+.careers h3 .icon,.careers-panel h2 .icon{width:22px;height:22px;flex:none}
+.careers-panel{display:grid;gap:12px}
+.careers-panel .headrow{margin-bottom:0}
+.career-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.career-item{display:flex;flex-direction:column;gap:4px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--radius-sm)}
+.career-item b{font-size:15.5px;color:var(--accent)}
+.career-item span{font-size:14px;line-height:1.6}
+.career-para{margin:0;font-size:14.5px;line-height:1.7}
+.dept-num-title{margin-top:6px}
