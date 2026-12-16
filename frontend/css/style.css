@@ -690,3 +690,21 @@ h2 small.count{font-size:14px;color:var(--muted);font-weight:normal;margin-left:
   .about-head h2{font-size:21px}
   .about-stat .text-button{margin-left:0}
 }
+
+/* 23. 선배 멘토링 띠 (홈 첫 화면 바로 아래, 채용·취업지원 맨 위). 띠 전체가 진로취업 포털 선배 멘토링 링크(새 창) */
+.mentor-banner{display:flex;align-items:center;gap:14px 18px;padding:16px 20px;background:var(--hl-soft);border:1px solid #ecd27a;border-left:5px solid var(--hl);border-radius:var(--radius);color:var(--fg);text-decoration:none}
+.mentor-banner:hover{border-color:var(--hl);background:#fff1c2}
+.mentor-banner:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mentor-ico{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff}
+.mentor-ico .icon{width:24px;height:24px}
+.mentor-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.mentor-text strong{font-size:19px;color:var(--accent)}
+.mentor-text span{font-size:14px;color:var(--fg);line-height:1.5}
+.mentor-go{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;border-radius:var(--radius-sm);background:var(--accent);color:#fff;font-size:15px;font-weight:600}
+.mentor-banner:hover .mentor-go{background:var(--accent-hover)}
+.mentor-go .icon{width:16px;height:16px}
+@media(max-width:620px){
+  .mentor-banner{flex-wrap:wrap;padding:14px 16px}
+  .mentor-ico{width:40px;height:40px}
+  .mentor-go{width:100%;justify-content:center}
+}
