@@ -34,8 +34,8 @@
 }
 
 /* 2. 기본 */
-/* 글꼴: 배민 도현체 원본. 구글 폰트의 "Do Hyeon"은 같은 모양이지만 글자가 0.8배로 작아서 디자인 시안과 크기가 맞지 않는다 */
-@font-face{font-family:"BM DoHyeon";src:url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/BMDOHYEON.woff") format("woff");font-weight:normal;font-style:normal;font-display:swap}
+/* 글꼴: 배민 도현체 원본. @font-face 는 css/font.css (backend/build_font_range.py 가 만든다):
+   도현체에 모양이 없는 글자(드문 한글, •, 한자 등)는 빈칸 대신 --font 의 다음 글꼴로 보이게 글자 범위를 정해 두었다 */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -724,3 +724,7 @@ h2 small.count{font-size:14px;color:var(--muted);font-weight:normal;margin-left:
 .career-item span{font-size:14px;line-height:1.6}
 .career-para{margin:0;font-size:14.5px;line-height:1.7}
 .dept-num-title{margin-top:6px}
+
+/* 25. 데모 안내 (홈 맨 위 .demo-note): 노란 띠 + '데모' 표시. 노랑은 바탕·표시에만, 글자는 --hl-ink */
+.demo-note{display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px 14px;background:var(--hl-soft);border:1px solid #f0dc8a;border-left:4px solid var(--hl);border-radius:var(--radius);color:var(--hl-ink);font-size:14px;line-height:1.55}
+.demo-badge{flex:none;padding:1px 9px;border-radius:var(--radius-sm);background:var(--hl);color:#1b2430;font-size:13px;line-height:1.6}

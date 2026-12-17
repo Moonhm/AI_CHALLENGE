@@ -11,6 +11,7 @@
 AI_CHALLENGE/
 ├── frontend/            프론트엔드: 실제로 배포되는 웹사이트
 │   ├── index.html       화면 구조와 문구
+│   ├── css/font.css     도현체 @font-face (backend/build_font_range.py 가 생성, 직접 수정 금지)
 │   ├── css/style.css    디자인 (1~6번 구역: 색·글꼴·공통 부품·그래프·홈, 7번부터 화면별 부품)
 │   ├── img/             logo.png 머리글 로고(159×48, 3배 크기 파일) · icon-*.png 탭 아이콘 · og.png 링크 미리보기(1200×630)
 │   ├── js/app.js        화면 동작 (그래프, 검색, 즐겨찾기, 화면 이동)
@@ -42,7 +43,7 @@ AI_CHALLENGE/
 | 바꾸고 싶은 것 | 고칠 파일 |
 |---|---|
 | 화면 문구, 섹션 추가·삭제 | `frontend/index.html` |
-| 색, 글꼴, 간격, 버튼 | `frontend/css/style.css` 1번 구역 `:root` (브랜드 남색 `--accent` #003670, 포인트 노랑 `--hl` #E9B800, 글꼴 `--font` 배민 도현체, 굵기가 하나라 `font-synthesis:none`). 노랑은 흰 바탕에서 글자로 읽기 어려워(대비 1.9:1) 밑줄·점·별에만 쓴다 |
+| 색, 글꼴, 간격, 버튼 | `frontend/css/style.css` 1번 구역 `:root` (브랜드 남색 `--accent` #003670, 포인트 노랑 `--hl` #E9B800, 글꼴 `--font` 배민 도현체, 굵기가 하나라 `font-synthesis:none`). 도현체 `@font-face` 는 `frontend/css/font.css` (`python3 backend/build_font_range.py` 가 생성): 도현체에 모양이 없는 글자(드문 한글·•·한자 등)가 빈칸으로 보이지 않게 모양 있는 글자만 `unicode-range` 로 지정한다. 노랑은 흰 바탕에서 글자로 읽기 어려워(대비 1.9:1) 밑줄·점·별에만 쓴다 |
 | 아이콘 | `frontend/js/app.js` 의 `ICONS` (Lucide 모양 SVG). HTML 에서는 `<span data-icon="이름">` 으로 넣는다 |
 | 로고 | `frontend/img/logo.png` (같은 이름으로 바꿔 넣기, 크기가 다르면 `style.css` 의 `.wordmark img`) |
 | 그래프·검색·즐겨찾기 동작, 외부 링크 | `frontend/js/app.js` |
