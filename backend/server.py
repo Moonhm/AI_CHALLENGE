@@ -16,6 +16,7 @@ import functools
 import glob
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -54,15 +55,20 @@ def rebuild_if_changed():
 
 
 def load_env(path=os.path.join(build_data.ROOT, ".env")):
-    """.env 의 '이름=값' 줄을 환경변수로 읽는다 (이미 있는 값은 덮어쓰지 않음)."""
+    """.env 의 '이름=값' 줄을 환경변수로 읽는다 (이미 값이 있는 환경변수는 덮어쓰지 않음).
+    'export 이름=값', 값 뒤의 ' # 주석', 파일 맨 앞 BOM 도 받는다. 값이 빈 줄은 건너뛴다."""
     if not os.path.exists(path):
         return
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()
+            if line.startswith("export "):
+                line = line[7:].lstrip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
+                k, v = k.strip(), re.split(r"(?:^|\s+)#", v.strip(), maxsplit=1)[0].strip().strip("\"'")
+                if v and not os.environ.get(k):
+                    os.environ[k] = v
 
 
 # ── API: 경로 → (요청 핸들러를 받아 dict 또는 (상태, dict) 를 돌려주는 함수) ──
@@ -76,7 +82,10 @@ def api_health(_req):
 
 # 받은 결과 캐시: 배포 사이트의 Vercel 캐시처럼 고용24 하루 사용량과 학교 서버 부담을 아낀다.
 # 같은 요청이 동시에 여러 개 와도 한 번만 새로 받고(열쇠마다 잠금), 새로 받기에 실패하면 예전 결과라도 돌려준다.
+# 실패한 뒤 FAIL_SECONDS 동안은 다시 받지 않는다 (상대 서버가 죽어 있을 때 요청마다 차례로 시간 제한을 기다리지 않게).
+FAIL_SECONDS = 60
 _cache = {}   # 열쇠 → (받은 시각, 캐시 초, 응답)
+_fail = {}    # 열쇠 → (실패한 시각, (상태, 응답))
 _locks, _locks_guard = {}, threading.Lock()
 
 
@@ -88,12 +97,21 @@ def cached(key, fetch):
         at, ttl, body = _cache.get(key, (0, 0, None))
         if body is not None and time.time() - at <= ttl:
             return 200, body
+        failed_at, failed = _fail.get(key, (0, None))
+        if time.time() - failed_at < FAIL_SECONDS:   # 방금 실패했으면 다시 받지 않고 예전 결과나 그 실패를 그대로
+            return (200, body) if body is not None else failed
         status, new, ttl_new = fetch()
         if status == 200:
-            if len(_cache) > 200:   # 검색어마다 쌓이므로 너무 많아지면 비운다
-                _cache.clear()
+            _fail.pop(key, None)
+            if len(_cache) > 200:   # 검색어마다 쌓이는 훈련과정 캐시만 비운다 (채용·프로그램 캐시는 남긴다)
+                for k in list(_cache):
+                    if k[:2] == ("work24", "training"):
+                        _cache.pop(k, None)
             _cache[key] = (time.time(), ttl_new, new)
             return 200, new
+        if len(_fail) > 200:
+            _fail.clear()
+        _fail[key] = (time.time(), (status, new))
         return (200, body) if body is not None else (status, new)   # 실패하면 예전 결과라도
 
 
@@ -122,6 +140,8 @@ API_ROUTES = {
 
 
 class Handler(SimpleHTTPRequestHandler):
+    server_version, sys_version = "preview", ""   # 응답 머리글에 파이썬 버전을 싣지 않는다
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in API_ROUTES:
@@ -139,8 +159,20 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def list_directory(self, path):   # index.html 이 없는 폴더(css/, data/ …)의 파일 목록은 보여주지 않는다
+        self.send_error(404, "File not found")
+        return None
+
+    def send_head(self):
+        try:
+            return super().send_head()
+        except ValueError:   # 주소에 %00 이 들어 있을 때 (GET·HEAD 둘 다 여기를 지난다)
+            self.send_error(400, "Bad request")
+            return None
+
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")  # 고친 내용이 새로고침에 바로 보이도록
+        # 고친 내용이 새로고침에 바로 보이도록: API 는 저장하지 않고, 파일은 저장하되 매번 서버에 확인한다 (안 바뀌었으면 304)
+        self.send_header("Cache-Control", "no-store" if getattr(self, "path", "").split("?")[0] in API_ROUTES else "no-cache")
         super().end_headers()
 
     def log_request(self, code="-", size="-"):
