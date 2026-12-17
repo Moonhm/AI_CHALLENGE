@@ -725,9 +725,12 @@ h2 small.count{font-size:14px;color:var(--muted);font-weight:normal;margin-left:
 .career-para{margin:0;font-size:14.5px;line-height:1.7}
 .dept-num-title{margin-top:6px}
 
-/* 25. 데모 안내 팝업 (#demoPopup, app.js initDemoPopup): 가운데 흰 상자 + 어두운 배경. 노랑은 '데모' 표시에만 */
-.demo-popup{padding:0;border:0;border-radius:10px;width:min(420px,calc(100% - 32px));background:var(--surface);color:var(--fg);box-shadow:0 18px 48px rgba(15,23,35,.28)}
+/* 25. 데모 안내 팝업 (#demoPopup, app.js initDemoPopup): 화면 위쪽 가운데 흰 상자 + 어두운 배경(위에서 살짝 내려온다). 노랑은 '데모' 표시에만 */
+.demo-popup{margin:calc(16px + env(safe-area-inset-top,0px)) auto auto;padding:0;border:0;border-radius:10px;width:min(420px,calc(100% - 32px));background:var(--surface);color:var(--fg);box-shadow:0 18px 48px rgba(15,23,35,.28)}
 .demo-popup::backdrop{background:rgba(15,23,35,.55)}
+.demo-popup[open]{animation:demo-drop .25s ease-out}
+@keyframes demo-drop{from{opacity:0;transform:translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){.demo-popup[open]{animation:none}}
 .demo-popup-in{outline:none;position:relative;display:grid;justify-items:start;gap:10px;padding:26px 24px 22px}
 .demo-popup h2{margin:0;padding-right:36px;font-size:21px;line-height:1.35;color:var(--accent)}
 .demo-popup p{margin:0;font-size:15px;line-height:1.65;color:var(--fg)}
