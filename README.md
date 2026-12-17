@@ -11,7 +11,7 @@
 [![Python](https://img.shields.io/badge/Python-3.7%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=for-the-badge&logo=vercel)](https://vercel.com/)
 
-**2026.12 수원대학교 교내 AI 챌린지 해커톤**
+**2026 AI 챌린저 출품작 · 팀 데일밴드**
 
 *수원대학교 학생이 선배들의 취업 통계를 살펴보고, 관심 직무를 찾고, 지금 지원할 수 있는 채용공고와 취업 프로그램까지 한곳에서 이어 보는 웹사이트입니다.*
 
@@ -161,42 +161,29 @@ flowchart LR
 
 ---
 
-## 로컬에서 실행하기
-
-Python 3.7 이상만 있으면 됩니다. 화면을 보는 데에는 따로 설치할 패키지가 없습니다.
-
-```bash
-# 1. 저장소 받기
-git clone https://github.com/Moonhm/AI_CHALLENGE.git
-cd AI_CHALLENGE
-
-# 2. 아래 2-A 와 2-B 중 하나만 실행합니다 (같은 8000번 포트를 씁니다)
-
-# 2-A. 화면만 보기 (설치 없음, 목록은 미리 받아 둔 자료로 표시)
-python3 -m http.server 8000 --bind 127.0.0.1 --directory frontend
-
-# 2-B. 팀 미리보기 서버 (/api/... 포함)
-python3 backend/server.py --host 127.0.0.1 --port 8000
-
-# 3. 브라우저에서 http://localhost:8000/ 열기
-```
-
-> - `frontend/index.html`을 파일로 직접 열면 자료를 읽지 못합니다. 반드시 위처럼 서버로 열어야 합니다.
-> - 2-B는 켤 때 `data/` 원본으로 `frontend/data/`의 JSON 세 개를 다시 만듭니다. 이때 `openpyxl`이 필요하며(`pip install -r backend/requirements.txt`), 없으면 안내만 출력하고 커밋된 자료로 계속 보여줍니다.
-> - 2-B의 `/api/career`는 수원대 진로취업 포털을 실제로 읽습니다. 사이트를 열기만 해도 홈 화면이 이 주소를 부르므로, 화면만 확인할 때는 2-A를 권합니다.
-> - 2-B에서 `--port`를 빼면 실습 서버용 기본값인 6000번 포트로 열리는데, 데스크톱 Chrome·Firefox는 이 포트 접속을 막습니다.
-> - 2-B에서 고용24 목록을 실시간으로 보려면 켜기 전에 `.env.example`을 `.env`로 복사해 인증키 두 개를 채웁니다. 키가 없으면 미리 받아 둔 자료가 나옵니다(2-A에는 `/api/...`가 없어 항상 미리 받아 둔 자료가 나옵니다). 자세한 내용은 [docs/DEVELOPMENT.md의 'API 연결 (고용24)'](docs/DEVELOPMENT.md#api-연결-고용24)에 있습니다.
-
----
-
 ## 문서
 
-- **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — 팀이 써 온 유지보수 안내서입니다. [무엇을 고치려면 어디를](docs/DEVELOPMENT.md#무엇을-고치려면-어디를), [데이터를 바꾸는 순서](docs/DEVELOPMENT.md#데이터를-바꾸는-순서), [API 연결과 인증키](docs/DEVELOPMENT.md#api-연결-고용24), [배포](docs/DEVELOPMENT.md#배포), [지켜야 할 것](docs/DEVELOPMENT.md#지켜야-할-것)을 다룹니다. 코드 주석에서 "README '○○'"라고 가리키는 내용(절 또는 표의 항목)도 이 문서에 있습니다. 작업하면서 써 온 문서라 일부 화면 이름은 예전 표기입니다(예: '내 스펙 진단'은 지금의 '나의 취업 준비 현황').
+- **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — 팀이 써 온 유지보수 안내서입니다. [무엇을 고치려면 어디를](docs/DEVELOPMENT.md#무엇을-고치려면-어디를), [데이터를 바꾸는 순서](docs/DEVELOPMENT.md#데이터를-바꾸는-순서), [내 컴퓨터에서 미리보기](docs/DEVELOPMENT.md#미리보기), [API 연결과 인증키](docs/DEVELOPMENT.md#api-연결-고용24), [배포](docs/DEVELOPMENT.md#배포), [지켜야 할 것](docs/DEVELOPMENT.md#지켜야-할-것)을 다룹니다. 코드 주석에서 "README '○○'"라고 가리키는 내용(절 또는 표의 항목)도 이 문서에 있습니다. 작업하면서 써 온 문서라 일부 화면 이름은 예전 표기입니다(예: '내 스펙 진단'은 지금의 '나의 취업 준비 현황').
 - 폴더별 안내 — [frontend](frontend/README.md) · [api](api/README.md) · [backend](backend/README.md) · [data](data/README.md) · [archive](archive/README.md)
 
 ---
 
-## 팀
+## 2026 AI 챌린저
+
+이 프로젝트는 **2026 AI 챌린저**(수원대학교 DS&ML센터 · AI챌린저동아리, 2026.10.21 ~ 12.28) 출품작입니다. 팀별로 AI 바이브 코딩(Claude)으로 실제 문제를 해결하는 서비스를 기획·구현하고, 중간 기획 발표와 최종 결과 발표로 겨루는 대회입니다.
+
+**일정** — 킥오프 10.21 → 중간 발표(기획안) 11.09 → 최종 발표(구현 결과와 시연) 12.18 → 시상식 12.28
+
+대회의 평가 항목과, 이 저장소에서 관련 내용을 볼 수 있는 곳입니다.
+
+| 평가 항목 | 보는 것 | 이 저장소에서 |
+|-----------|---------|---------------|
+| 문제정의 | 해결할 문제와 필요성이 구체적이고 명확한가 | [선배 어디가 소개](#선배-어디가-소개) |
+| 실현가능성 | 핵심 기능이 실제로 동작하고 완성도가 높은가 | [배포 사이트](https://aichallenge-orcin.vercel.app/) · [주요 기능](#주요-기능) · [서비스 구조](#서비스-구조) · [데이터 출처](#데이터-출처) |
+| 사용성(UI/UX) | 사용자 경험이 직관적이고 실용적인가 | [주요 기능](#주요-기능)의 화면 흐름 (학과 소개 → 학과 현황 → 직무 가이드 → 채용·취업지원 → 나의 취업 준비) |
+| 발표전달력 | 결과물의 가치를 명확하고 간결하게 전달하는가 | 발표 자료와 시연 영상은 대회에 따로 제출했습니다 |
+
+### 팀 데일밴드
 
 | 이름 | GitHub |
 |------|--------|
@@ -208,7 +195,7 @@ python3 backend/server.py --host 127.0.0.1 --port 8000
 
 <div align="center">
 
-*2026.12 수원대학교 교내 AI 챌린지 해커톤 · 시연용 데모이며 수원대학교 공식 서비스가 아닙니다*
+*2026 AI 챌린저 (수원대학교 DS&ML센터) 출품작 · 시연용 데모이며 수원대학교 공식 서비스가 아닙니다*
 
 **[선배 어디가 열어 보기 →](https://aichallenge-orcin.vercel.app/)**
 
