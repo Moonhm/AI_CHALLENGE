@@ -41,6 +41,8 @@ FIRST_PAGES = 8        # 먼저 동시에 받는 쪽 수 (평소 두 달 남짓)
 MAX_PAGES = 16         # 공고가 몰리는 철에는 더 받되 여기까지
 RECENT_DAYS = 75       # 마감일이 '채용시까지·상시채용' 인 공고는 이 기간 안에 올라온 것만 (오래된 것은 사실상 끝난 경우가 많다)
 TEXT_LEN = 800         # 직무 내용은 검색·관심 직무 맞추기에만 쓰므로 앞부분만
+# 학교 공고 원문의 오타 → 고친 글자 (_text 가 고친다). 드문 한글은 도현체에 모양이 없어 화면에서 눈에 띈다
+TYPOS = {"기횎": "기획", "게싷 본": "게시해 본"}
 CACHE_SECONDS = 3 * 3600
 SIDO = {"서울": "서울", "서울시": "서울", "서울특별시": "서울", "경기": "경기", "경기도": "경기", "인천": "인천", "인천시": "인천",
         "인천광역시": "인천", "부산": "부산", "부산광역시": "부산", "대구": "대구", "대구광역시": "대구", "광주": "광주",
@@ -71,7 +73,10 @@ def _text(s):
     s = re.sub(r"<(script|style)\b.*?</\1>|<!--.*?-->", " ", s, flags=re.S | re.I)
     s = re.sub(r"<(?:br|/?(?:p|div|td|th|tr|li|table|h\d))\b[^>]*>", " ", s, flags=re.I)
     s = htmllib.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ")
-    return re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"\s+", " ", s).strip()
+    for wrong, right in TYPOS.items():
+        s = s.replace(wrong, right)
+    return s
 
 
 def _key(s):
