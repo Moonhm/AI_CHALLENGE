@@ -5,6 +5,14 @@
   "regions": [
     "icn1"
   ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    }
+  ],
   "functions": {
     "api/career.py": {
       "maxDuration": 60
