@@ -43,6 +43,7 @@ RECENT_DAYS = 75       # 마감일이 '채용시까지·상시채용' 인 공고
 TEXT_LEN = 800         # 직무 내용은 검색·관심 직무 맞추기에만 쓰므로 앞부분만
 # 학교 공고 원문의 오타 → 고친 글자 (_text 가 고친다). 드문 한글은 도현체에 모양이 없어 화면에서 눈에 띈다
 TYPOS = {"기횎": "기획", "게싷 본": "게시해 본"}
+COLUMNS = ("등록일", "기업명", "제목", "마감일", "조회수")   # 채용 목록 표에서 읽는 칸 (머리글 이름)
 CACHE_SECONDS = 3 * 3600
 SIDO = {"서울": "서울", "서울시": "서울", "서울특별시": "서울", "경기": "경기", "경기도": "경기", "인천": "인천", "인천시": "인천",
         "인천광역시": "인천", "부산": "부산", "부산광역시": "부산", "대구": "대구", "대구광역시": "대구", "광주": "광주",
@@ -105,6 +106,13 @@ def parse_list(page):
     if start < 0:
         raise CareerError("채용 목록 화면을 읽지 못했습니다 (화면 구조가 바뀌었을 수 있음)")
     body = page[start:page.find("</tbody>", start)]
+    # 칸 순서는 머리글 이름으로 찾는다 (2026-12 학교가 기업명과 제목 사이에 '채용직무' 칸을 넣어 칸이 밀린 적이 있다)
+    head = page[page.rfind("<thead", 0, start):start]
+    names = [_key(_text(h)) for h in re.findall(r"<th\b[^>]*>(.*?)</th>", head, re.S)]
+    col = {k: names.index(k) for k in COLUMNS if k in names}
+    if len(col) < len(COLUMNS):
+        raise CareerError(f"채용 목록의 칸 이름이 바뀌었습니다 (지금 칸: {', '.join(names) or '없음'})")
+    today = datetime.now(KST).strftime("%Y-%m-%d")
     cards = {}
     for m in re.finditer(r"onclick=\"detailView\('([^']+)'\)\"(.*?)recruitScrap", page, re.S):
         cards[m[1]] = {k: _text(v) for k, v in re.findall(r"<span class=\"text-muted\">(규모|지역)<b>(.*?)</b>", m[2], re.S)}
@@ -112,17 +120,19 @@ def parse_list(page):
     for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S):
         tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
         rid = re.search(r"detailView\('([^']+)'\)", tr)
-        if len(tds) < 5 or not rid:
+        if len(tds) < len(names) or not rid:
             continue
-        deadline, note = _deadline(_text(tds[3]))
-        views = _text(tds[4])
+        td = {k: tds[i] for k, i in col.items()}
+        deadline, note = _deadline(_text(td["마감일"]))
+        views = _text(td["조회수"])
+        posted = _text(td["등록일"])
         card = cards.get(rid[1], {})
         items.append({
             "id": rid[1],
-            "posted": _text(tds[0]),
-            "company": _text(tds[1]),
-            "title": _text(re.sub(r"<span class=\"badge.*?</span>", "", tds[2], flags=re.S)),
-            "recommend": "추천</span>" in tds[2],   # 목록 제목 옆 빨간 '추천' 표시 = 학교 추천채용
+            "posted": today if posted.upper() == "TODAY" else posted,   # 오늘 올라온 공고는 날짜 대신 'TODAY' 표시. 날짜로 바꿔야 내일도 같은 열쇠가 된다
+            "company": _text(td["기업명"]),
+            "title": _text(re.sub(r"<span class=\"badge.*?</span>", "", td["제목"], flags=re.S)),
+            "recommend": "추천</span>" in td["제목"],   # 목록 제목 옆 빨간 '추천' 표시 = 학교 추천채용
             "deadline": deadline, "deadlineNote": note,
             "views": int(views) if views.isdigit() else None,
             "size": card.get("규모", ""), "area": card.get("지역", ""),
