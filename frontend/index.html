@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
 <meta name="description" content="수원대학교 졸업생의 취업 현황과 직무별 준비 정보를 학과별로 살펴보는 사이트">
 <title>선배 어디가 | 수원대학교 취업정보</title>
 <!-- 탭 아이콘·홈 화면 아이콘, 카카오톡 등으로 링크를 보낼 때 뜨는 미리보기 (이미지는 img/, 만드는 법은 README '로고') -->
@@ -22,8 +23,14 @@
 <script>if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
 <!-- 글꼴: 배달의민족 도현체 원본(BM DoHyeon). @font-face 는 css/font.css (backend/build_font_range.py 가 만든다) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<!-- 글꼴 파일(382 KB)을 font.css 를 다 읽기 전에 받기 시작한다. 주소는 css/font.css 의 src 와 같아야 하고 crossorigin 이 있어야 한 번만 받는다 -->
+<link rel="preload" as="font" type="font/woff" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/BMDOHYEON.woff" crossorigin>
 <link rel="stylesheet" href="css/font.css">
 <link rel="stylesheet" href="css/style.css">
+<!-- 첫 화면에 꼭 필요한 자료 3개를 app.js 와 동시에 받는다. 주소는 app.js DATA_FILES 와 글자 그대로 같아야 하고, crossorigin 이 있어야 fetch() 가 이 응답을 다시 쓴다 -->
+<link rel="preload" as="fetch" href="data/stats.json" crossorigin>
+<link rel="preload" as="fetch" href="data/job_groups.json" crossorigin>
+<link rel="preload" as="fetch" href="data/graduates.json" crossorigin>
 <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -39,7 +46,7 @@
       <a class="wordmark" href="#home"><img src="img/logo.png" alt="선배 어디가" width="159" height="48"></a><span class="brand-sub">수원대학교 취업 정보</span>
       <a href="#my" id="savedNav" class="saved-nav" aria-label="나의 취업 준비 (저장한 관심 직무·공고 수)"><span data-icon="star"></span>나의 취업 준비 <b id="savedCount">0</b></a>
     </div>
-    <nav id="tabs">
+    <nav id="tabs" aria-label="주 메뉴">
       <a href="#home">홈</a>
       <a href="#paths">진출 지도</a>
       <a href="#dept">학과 현황</a>
@@ -71,8 +78,8 @@
     <span class="mentor-go">선배 멘토링 바로가기<span data-icon="external"></span></span>
   </a>
 
-  <!-- 목적별 카드: 카드 전체가 링크. 학과 현황 / 직무 가이드(분야·관심사) / 직무 가이드(준비 로드맵·스펙 진단) / 채용·취업지원 -->
-  <div class="home-section" aria-labelledby="purposeTitle">
+  <!-- 목적별 카드 5개: 카드 전체가 링크. 학과 소개 / 학과 현황 / 직무 가이드(분야·관심사) / 직무 가이드(준비 로드맵·나의 준비 현황) / 채용·취업지원 -->
+  <div class="home-section" role="region" aria-labelledby="purposeTitle">
     <h2 class="section-title em" id="purposeTitle">오늘은 어떤 정보가 필요한가요?</h2>
     <div class="purpose-grid">
       <a class="purpose-card" href="#about"><span class="purpose-ico" data-icon="school"></span><div><h3>우리 학과 살펴보기</h3><p>학과 소개와 홍보영상, 졸업 후 진로를 한눈에 확인해 보세요.</p></div><span class="go">학과 소개<span data-icon="arrow"></span></span></a>
@@ -97,7 +104,7 @@
     <div id="homeMyBody"></div>
   </div>
   <!-- 데이터 신뢰 영역: 숫자는 모두 data/*.json 에서 계산 (app.js renderHome). 가상 데이터는 따로 표시 -->
-  <div class="home-section" aria-labelledby="trustTitle">
+  <div class="home-section" role="region" aria-labelledby="trustTitle">
     <h2 class="section-title" id="trustTitle">이 서비스가 쓰는 데이터</h2>
     <div class="trust" id="trustStats"></div>
     <p class="virtual-note"><span class="chip warn">가상 데이터</span><span>학과 현황의 '직무별 취업 준비 예시', 직무 가이드의 준비 로드맵·나의 취업 준비 현황은 시연용 가상 졸업생 예시 <span data-stat="casesTotal">825</span>건으로 만들었습니다. 실제 졸업생 정보가 아니며, 화면에서는 점선 테두리와 '가상 예시' 표시로 구분합니다.</span></p>
@@ -257,7 +264,7 @@
   </div>
 </section>
 
-<!-- 3. 직무 가이드: ① 분야 고르기(또는 관심사로 찾기) → ② 분야 살펴보기 → ③ 준비 로드맵 → ④ 스펙 진단 → 다음 단계(채용·교육) -->
+<!-- 3. 직무 가이드: ① 분야 고르기(또는 관심사로 찾기) → ② 분야 살펴보기 → ③ 준비 로드맵 → ④ 나의 준비 현황 → 다음 단계(채용·교육) -->
 <section class="view" id="v-guide" hidden>
   <div>
     <h1>맞춤형 직무 탐색</h1>
@@ -309,7 +316,7 @@
       <div><label class="lbl" for="specToeic">토익</label><input type="number" id="specToeic" min="10" max="990" step="5" inputmode="numeric" placeholder="없으면 비워 두기" aria-describedby="specToeicError"><span class="field-error" id="specToeicError" hidden></span></div>
       <div><label class="lbl" for="specOther">그 밖의 자격증</label><input type="text" id="specOther" maxlength="100" placeholder="쉼표로 구분 (예: 컴활 1급, 한국사 1급)"></div>
     </div>
-    <p class="lbl spec-check-label">이 분야 가상 예시에서 많이 보유한 자격증 (가진 것에 체크)</p>
+    <p class="lbl spec-check-label">이 분야 가상 예시에서 많이 보유한 자격증 (가진 것에 체크 · 다른 분야에서 체크한 것도 함께 표시)</p>
     <div class="chips spec-certs" id="specCerts" role="group" aria-label="이 분야 가상 예시에서 많이 보유한 자격증"></div>
     <div id="specResult" aria-live="polite"></div>
   </div>
@@ -394,7 +401,7 @@
        목록은 서버 함수 api/career.py 가 실시간으로 읽고, 직무·업종 같은 상세는 미리 받아 둔 data/career.json 에서 붙인다 (app.js drawJobs) -->
   <div class="panel" id="jobsPanel">
     <div class="headrow"><h2>수원대 채용정보</h2><span class="chip w24" data-career-chip>수원대 진로취업 포털</span></div>
-    <p class="note">수원대 진로취업 포털에 학교가 올린 채용공고 중 마감 전인 것입니다. <b>추천채용</b>은 학교가 학생을 기업에 추천해 주는 공고이며, 지원 방법은 공고 원문에 있습니다. 직무 이름을 누르면 원문이 열리고, 오른쪽 별 버튼을 누르면 홈의 마감 알림판에 저장되어 캘린더로 보낼 수 있습니다.</p>
+    <p class="note">수원대 진로취업 포털에 학교가 올린 채용공고 중 마감 전인 것입니다. <b>추천채용</b>은 학교가 학생을 기업에 추천해 주는 공고이며, 지원 방법은 공고 원문에 있습니다. 직무 이름을 누르면 원문이 열리고, 오른쪽 별 버튼을 누르면 나의 취업 준비에 저장되어 마감 일정을 캘린더로 보낼 수 있습니다.</p>
     <div class="live-tools jobs-tools">
       <div><label class="lbl" for="jobsType">고용형태</label><select id="jobsType"><option value="">전체</option></select></div>
       <div><label class="lbl" for="jobsArea">근무 지역</label><select id="jobsArea"><option value="">전체</option></select></div>
@@ -484,7 +491,7 @@
   <div>
     <h1>나의 취업 준비</h1>
     <p class="lede">저장한 관심 직무와 채용공고·프로그램, 다가오는 마감 일정을 한곳에서 관리하세요.</p>
-    <p class="note">로그인 없이 이 브라우저에만 저장됩니다. 새로고침해도 남지만, 다른 기기나 다른 브라우저와는 자동으로 동기화되지 않습니다.</p>
+    <p class="note" id="myStorageNote">로그인 없이 이 브라우저에만 저장됩니다. 새로고침해도 남지만, 다른 기기나 다른 브라우저와는 자동으로 동기화되지 않습니다.</p>
   </div>
   <div class="row">
     <div class="panel" id="myJobsPanel">
