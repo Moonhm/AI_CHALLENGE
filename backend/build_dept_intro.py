@@ -51,8 +51,15 @@ def text(s):
 
 def blocks(cont):
     """칸 내용 → 문단 목록과 항목(li) 목록"""
-    items = [t for t in (re.sub(r"\s+", " ", text(li)) for li in re.findall(r"<li[^>]*>(.*?)</li>", cont, re.S)) if t]
-    rest = re.sub(r"<(ul|ol)[^>]*>.*?</\1>", " ", cont, flags=re.S)
+    # 목록 안에 목록이 있을 수 있어 <li> 마다 '다음 </li> 나 안쪽 목록이 시작·끝나는 곳'까지만 그 항목의 글로 본다
+    items = [t for t in (re.sub(r"\s+", " ", text(re.split(r"</li>|</?(?:ul|ol)\b", li, maxsplit=1)[0]))
+                         for li in re.split(r"<li\b[^>]*>", cont)[1:]) if t]
+    rest = cont
+    while True:   # 안쪽 목록부터 지운다 (바깥 목록의 남은 글이 문단으로 새지 않게)
+        new = re.sub(r"<(ul|ol)\b[^>]*>(?:(?!<(?:ul|ol)\b).)*?</\1>", " ", rest, flags=re.S)
+        if new == rest:
+            break
+        rest = new
     paras = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n|</p>", text(re.sub(r"</p>", "\n\n", rest)))]
     return [p for p in paras if p], items
 
@@ -65,7 +72,7 @@ def parse(page):
     # 본문 끝 = '본문 상단으로' 버튼 <a href="#" id="conttop">. 여기서 자르지 않으면 마지막 칸에 아래 만족도 조사·바닥글이 섞인다.
     # 버튼 태그가 시작하는 '<' 앞에서 자른다 (id 에서 자르면 '<a href="#"' 가 마지막 칸 글에 남는다)
     end = t.rfind("<", 0, t.find('id="conttop"')) if 'id="conttop"' in t else -1
-    for inner in re.split(r'<div class="college_inner">', t[:end] if end > 0 else t)[1:]:
+    for inner in re.split(r'<div class="college_inner[^"]*">', t[:end] if end > 0 else t)[1:]:
         m = re.search(r'<div class="title">(.*?)</div>', inner, re.S)
         if not m:
             continue
@@ -79,7 +86,7 @@ def parse(page):
                 elif cls == "tel" and v and "FAX" not in k.upper() and not out["tel"]:
                     out["tel"] = v
         elif title == "홍보영상":
-            out["videos"] += [v for v in re.findall(r"youtube\.com/embed/([\w-]{6,})", inner) if v not in out["videos"]]
+            out["videos"] += [v for v in re.findall(r"(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=)|youtu\.be/)(?!videoseries)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])", inner) if v not in out["videos"]]
         elif title in KEEP:
             c = re.search(r'<div class="cont">(.*)', inner, re.S)
             paras, items = blocks(c.group(1)) if c else ([], [])
@@ -98,10 +105,11 @@ def main():
     for n in sorted(known - set(pages)):
         print(f"경고: '{n}' 학과가 dept_pages.json 에 없습니다 ('소개 페이지 없음'으로 표시)")
 
-    old = {}   # 이번에 받지 못한 학과는 예전 파일의 소개를 그대로 쓴다 (빠지면 화면이 '소개 페이지 없음'으로 잘못 안내)
+    old, old_updated = {}, None   # 이번에 받지 못한 학과는 예전 파일의 소개를 그대로 쓴다 (빠지면 화면이 '소개 페이지 없음'으로 잘못 안내)
     if os.path.exists(OUT):
         with open(OUT, encoding="utf-8") as f:
-            old = json.load(f).get("items", {})
+            old_body = json.load(f)
+        old, old_updated = old_body.get("items", {}), old_body.get("updated")
     items, failed, n = {}, [], 0
     for dept, nums in pages.items():
         if not nums:
@@ -119,17 +127,27 @@ def main():
                 items[dept] = old[dept]
             continue
         if not any(s["title"] == "소개" for s in main_page["sections"]):
+            if any(s["title"] == "소개" for s in old.get(dept, {}).get("sections", [])):   # 200 이지만 본문이 없는 화면: 받아 둔 소개를 지우지 않는다
+                failed.append(f"{dept} (소개 칸 없음, 예전 소개 유지)")
+                items[dept] = old[dept]
+                continue
             print(f"경고: {dept} (menuno={nums[0]}) 페이지에서 소개 글을 찾지 못했습니다")
         items[dept] = {"menuno": nums[0], **main_page, "more": more}
         print(f"  {dept} → {main_page['name']} (칸 {len(main_page['sections'])}개, 영상 {len(main_page['videos'])}개)", flush=True)
     if not items:
         sys.exit("실패: 학과 소개를 하나도 받지 못했습니다 (기존 파일은 그대로 둠)")
-    body = {"updated": datetime.now(KST).strftime("%Y-%m-%dT%H:%M"), "source": "https://www.suwon.ac.kr/index.html?menuno=670", "items": items}
-    with open(OUT, "w", encoding="utf-8") as f:
+    if n == 0:
+        sys.exit("실패: 새로 받은 페이지가 없습니다 (기존 파일은 그대로 둠)")
+    # 화면에 '○월 ○일 기준'으로 나오는 날짜. 예전 소개가 섞였으면 새 날짜로 바꾸지 않는다
+    updated = old_updated if failed and old_updated else datetime.now(KST).strftime("%Y-%m-%dT%H:%M")
+    body = {"updated": updated, "source": "https://www.suwon.ac.kr/index.html?menuno=670", "items": items}
+    with open(OUT + ".tmp", "w", encoding="utf-8") as f:   # 임시 파일에 쓴 뒤 바꿔치기 (쓰는 도중 끊겨도 잘린 파일이 되지 않게)
         json.dump(body, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"완료: {os.path.relpath(OUT, ROOT)} ({os.path.getsize(OUT) // 1024}KB) 학과 {len(items)}개 · 페이지 {n}쪽 · {body['updated']} 기준")
+    os.replace(OUT + ".tmp", OUT)
+    print(f"{'일부 실패' if failed else '완료'}: {os.path.relpath(OUT, ROOT)} ({os.path.getsize(OUT) // 1024}KB) 학과 {len(items)}개 · 페이지 {n}쪽 · {body['updated']} 기준")
     if failed:
         print("실패한 학과 (다시 실행하면 다시 시도):", ", ".join(failed))
+        sys.exit(1)
 
 
 if __name__ == "__main__":
