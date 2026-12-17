@@ -16,11 +16,12 @@
 - 미리보기(backend/server.py): 같은 handle() 을 불러 쓰고, 키는 저장소 맨 위 .env 파일에서 읽는다.
 - 키가 없어 이 함수가 503 을 돌려주면 화면은 미리 받아 둔 frontend/data/work24.json 을 쓴다 (backend/build_work24.py).
 - 고용24 키는 하루 1,000번까지 부를 수 있다. 고용센터 프로그램은 한 번에 고용24 를 PROGRAM_DAYS(14)번 부르므로
-  12시간, 훈련과정(한 번에 1번)은 3시간 캐시한다. 프로그램 열쇠는 전국 + 청 7곳 = 8가지라 하루 약 8×14×2 = 224번,
+  12시간, 훈련과정(한 번에 1번)은 3시간(자정을 넘기지 않게) 캐시한다. 프로그램 열쇠는 전국 + 청 7곳 = 8가지라 하루 약 8×14×2 = 224번,
   훈련과정은 지역·검색어마다 1번씩 더 든다. 키를 넣은 뒤에는 고용24 마이페이지에서 사용량을 가끔 확인할 것.
 """
 import json
 import os
+import re
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -43,6 +44,8 @@ OFFICES = ("12010", "13000", "14010", "15000", "16000", "17000", "18000")
 # 대학생 대상이 아닌 프로그램은 뺀다. '기타(인별)'은 개인 상담 일정이라 대상 칸에 사람 이름이 들어 있다
 SKIP_WORDS = ("기타(인별)", "신중년", "중장년", "중고령", "고령", "시니어", "5060", "40대", "40세이상", "40세 이상",
               "55세", "100세", "백세", "노후", "인생 2막", "인생2막")
+# 나이 표기는 낱말로 다 적을 수 없어 따로 본다: '만50세이상', '60세 이후', '50대', '50+', '은퇴 설계' ('퇴직'은 퇴직연금 특강까지 지워서 넣지 않는다)
+SKIP_AGE = re.compile(r"(?:4[5-9]|[5-9]\d)\s*세\s*(?:이상|이후)|[5-9]0\s*대|50\s*\+|50플러스|은퇴")
 
 
 class Work24Error(Exception):
@@ -103,10 +106,11 @@ def programs(top="", n_days=PROGRAM_DAYS):
         f = {k: (e.findtext(k) or "").strip() for k in
              ("orgNm", "pgmNm", "pgmSubNm", "pgmTarget", "pgmStdt", "pgmEndt", "openTimeClcd", "openTime", "operationTime", "openPlcCont")}
         text = " ".join((f["pgmNm"], f["pgmSubNm"], f["pgmTarget"]))
-        if any(w in text for w in SKIP_WORDS):
+        if any(w in text for w in SKIP_WORDS) or SKIP_AGE.search(text):
             continue
         pm = f["openTimeClcd"] == "2"
         hh, _, mm = f["openTime"].partition(":")
+        mm = mm[:2]   # '10:00:00' 처럼 초가 붙어 와도 시:분만
         hour = int(hh) if hh.isdigit() else 0
         hour24 = hour % 12 + (12 if pm else 0)
         items.append({
@@ -114,7 +118,9 @@ def programs(top="", n_days=PROGRAM_DAYS):
             "time": f"{'오후' if pm else '오전'} {hour}:{mm}" if mm else "",
             "startAt": f"{_ymd(f['pgmStdt'])}T{hour24:02d}:{mm}" if mm and _ymd(f["pgmStdt"]) else "",  # 한국 시간
             "hours": f["operationTime"] + "시간" if f["operationTime"].isdigit() else "",
-            "category": f["pgmNm"], "title": f["pgmSubNm"] or f["pgmNm"],
+            "category": f["pgmNm"],
+            # 과정명 칸에 관리 번호('2026122301')만 들어온 경우는 프로그램 종류 이름을 제목으로 쓴다
+            "title": f["pgmNm"] if not f["pgmSubNm"] or re.fullmatch(r"[\d\s_\-]+", f["pgmSubNm"]) else f["pgmSubNm"],
             "center": f["orgNm"], "place": f["openPlcCont"], "target": f["pgmTarget"],
             "youth": "청년" in text,
             "_sort": (f["pgmStdt"], hour24, mm),
@@ -174,6 +180,12 @@ def training(area1="", area2="", q="", page_size=TRAINING_PAGE, pages=1, ncs="",
     return {"area1": a1, "area2": a2, "q": q, "ncs": ncs, "total": int(total) if total.isdigit() else len(items), "items": items}
 
 
+def _to_midnight():
+    """지금부터 오늘(한국 시간) 자정까지 남은 초."""
+    now = datetime.now(KST)
+    return 86400 - (now.hour * 3600 + now.minute * 60 + now.second)
+
+
 ALLOWED = {"programs": {"kind", "top"}, "training": {"kind", "area1", "area2", "q", "ncs"}}
 
 
@@ -186,15 +198,18 @@ def normalize(query):
         return None, "kind 는 programs 또는 training 이어야 합니다"
     if set(query) - ALLOWED[kind] or any(len(v) != 1 for v in query.values()):
         return None, "알 수 없거나 두 번 들어간 파라미터가 있습니다 (programs: top / training: area1, area2, q, ncs)"
-    a = {k: v[0].strip() for k, v in query.items() if k != "kind"}
+    a = {k: v[0] for k, v in query.items() if k != "kind"}
+    if any(v != v.strip() for v in a.values()):   # 공백만 다른 주소로 캐시를 비켜 가지 못하게 (화면은 앞뒤 공백을 지워 보낸다)
+        return None, "값 앞뒤에 공백을 넣을 수 없습니다"
     if kind == "programs":
         top = a.get("top", "")
         if top and top not in OFFICES:
             return None, "top 은 지방고용노동청 코드여야 합니다"
         return ("programs", top), None
     a1, a2, q, ncs = (a.get(k, "") for k in ("area1", "area2", "q", "ncs"))
-    if ((a1 and not (len(a1) == 2 and a1.isdigit())) or (a2 and not (a1 and len(a2) == 5 and a2.isdigit() and a2.startswith(a1)))
-            or (ncs and not (ncs.isdigit() and len(ncs) in (2, 4, 6))) or len(q) > 30):
+    digits = lambda s: s.isascii() and s.isdigit()   # isdigit 만으로는 전각 숫자(１２)·위첨자(²)도 통과한다
+    if ((a1 and not (len(a1) == 2 and digits(a1))) or (a2 and not (a1 and len(a2) == 5 and digits(a2) and a2.startswith(a1)))
+            or (ncs and not (digits(ncs) and len(ncs) in (2, 4, 6))) or len(q) > 30):
         return None, "area1(시·도 2자리)·area2(시·군·구 5자리)·ncs(2·4·6자리) 코드나 검색어(30자 이하)가 올바르지 않습니다"
     return ("training", a1, a2, q, ncs), None
 
@@ -207,7 +222,8 @@ def handle(query):
     try:
         if norm[0] == "programs":
             return 200, programs(norm[1]), PROGRAM_CACHE_SECONDS
-        return 200, training(*norm[1:4], ncs=norm[4]), CACHE_SECONDS
+        # 훈련과정은 '내일부터 시작' 목록이라 날짜가 바뀌면 틀린 목록이 된다 → 캐시가 자정을 넘지 않게 한다
+        return 200, training(*norm[1:4], ncs=norm[4]), max(60, min(CACHE_SECONDS, _to_midnight()))
     except Work24Error as e:
         return 503, {"error": str(e)}, 0
     except Exception as e:
@@ -216,10 +232,15 @@ def handle(query):
 
 class handler(BaseHTTPRequestHandler):  # Vercel 이 찾는 이름 (소문자 handler)
     def do_GET(self):
-        status, body, max_age = handle(parse_qs(urlparse(self.path).query, keep_blank_values=True))
+        query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+        if self.headers.get("Authorization") is not None:   # 이 헤더가 있으면(빈 값이어도) Vercel 이 캐시를 건너뛰어 요청마다 고용24 를 부르게 된다
+            status, body, max_age = 400, {"error": "Authorization 헤더는 받지 않습니다"}, 0
+        else:
+            status, body, max_age = handle(query)
+        swr = 86400 if query.get("kind") == ["programs"] else 0   # 묵은 응답을 먼저 주는 것은 프로그램만 (훈련과정은 하루 묵으면 틀린 목록)
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", f"public, s-maxage={max_age}, stale-while-revalidate=86400" if status == 200 else "no-store")
+        self.send_header("Cache-Control", f"public, s-maxage={max_age}, stale-while-revalidate={swr}" if status == 200 else "no-store")
         self.end_headers()
         self.wfile.write(data)

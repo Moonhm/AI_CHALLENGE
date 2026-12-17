@@ -52,6 +52,8 @@ def training_areas():
             subs = [[x["areaCd"], x["areaNm"]] for x in json.loads(r.read().decode("utf-8")).get("areaList", [])]
         out.append({"code": code, "name": name, "subs": sorted(subs, key=lambda s: s[1])})
         time.sleep(0.2)
+    if any(not a["subs"] for a in out):   # 200 응답인데 목록이 빈 경우 (화면 내부 주소라 형식이 바뀔 수 있다). 빈 지역 목록으로 덮어쓰지 않는다
+        raise ValueError("시·군·구 목록이 빈 시·도가 있음")
     return out
 
 
@@ -72,8 +74,9 @@ def training_spread(area1):
 
 def save(name, obj):
     path = os.path.join(OUT_DIR, name)
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path + ".tmp", "w", encoding="utf-8") as f:   # 임시 파일에 쓴 뒤 바꿔치기 (쓰는 도중 끊겨도 잘린 파일이 되지 않게)
         json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(path + ".tmp", path)
     return f"{os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024}KB)"
 
 
