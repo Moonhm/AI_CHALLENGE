@@ -52,11 +52,9 @@
 <main class="wrap">
 <p id="appStatus" class="note" role="status">자료를 불러오는 중입니다…</p>
 
-<!-- 0. 홈: 데모 안내 → 첫 화면 → 목적별 카드 5개 → 지금 지원·신청할 수 있는 것 → 내 관심 직무 → 데이터 신뢰 영역 → 자료 출처
+<!-- 0. 홈: 첫 화면 → 목적별 카드 5개 → 지금 지원·신청할 수 있는 것 → 내 관심 직무 → 데이터 신뢰 영역 → 자료 출처
      아이콘은 <span data-icon="이름"> 자리에 app.js 의 ICONS(SVG)를 넣는다 -->
 <section class="view" id="v-home" hidden>
-  <!-- 데모 안내 (홈 맨 위): 시연용 사이트라는 것을 밝힌다. 모양은 style.css 25번 구역 -->
-  <p class="demo-note" role="note"><span class="demo-badge">데모</span><span>이 사이트는 시연용 데모입니다. 수원대학교 공식 서비스가 아니며, 일부 화면은 가상 예시 자료로 만들었습니다.</span></p>
   <div class="hero">
     <p class="home-kicker">수원대학교 진로·취업 정보</p>
     <h1>선배의 진로에서, 나의 가능성을 찾다.</h1>
@@ -515,5 +513,18 @@
   </div>
 </section>
 </main>
+
+<!-- 데모 안내 팝업: 어느 화면으로 들어와도 처음 한 번 뜬다. X·확인·Esc·바깥을 누르면 닫히고, 그 탭에서는 다시 뜨지 않는다
+     (app.js initDemoPopup, 모양은 style.css 25번 구역). 안쪽 div 가 있어야 바깥(배경)을 눌렀을 때만 닫힌다.
+     autofocus(안쪽 div): 열릴 때 초점을 X 버튼이 아니라 팝업 안쪽 상자에 둔다 (X 에 굵은 초점 테두리가 생기지 않게) -->
+<dialog id="demoPopup" class="demo-popup" aria-labelledby="demoPopupTitle" aria-describedby="demoPopupText">
+  <div class="demo-popup-in" tabindex="-1" autofocus>
+    <button type="button" class="demo-close" data-demo-close aria-label="데모 안내 닫기"><span data-icon="x"></span></button>
+    <span class="demo-badge">데모</span>
+    <h2 id="demoPopupTitle">시연용 데모 사이트입니다</h2>
+    <p id="demoPopupText">이 사이트는 시연용 데모입니다. 수원대학교 공식 서비스가 아니며, 일부 화면은 가상 예시 자료로 만들었습니다.</p>
+    <button type="button" class="btn solid demo-ok" data-demo-close>확인</button>
+  </div>
+</dialog>
 </body>
 </html>

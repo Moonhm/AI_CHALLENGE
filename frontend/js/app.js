@@ -43,6 +43,7 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
 };
 const icon = (name, cls = '') => `<svg class="icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] || ''}</svg>`;
@@ -1498,7 +1499,22 @@ function bindEvents() {
   window.addEventListener('hashchange', onHashChange);
 }
 
+// 데모 안내 팝업 (index.html #demoPopup): 자료를 기다리지 않고 바로 띄운다. 닫으면 이 탭(sessionStorage)에서는 다시 안 뜬다
+const DEMO_KEY = 'sunbae-eodiga.demo-closed';
+function initDemoPopup() {
+  const dlg = $('#demoPopup');
+  if (!dlg || typeof dlg.showModal !== 'function') return;
+  let closed = false;
+  try { closed = sessionStorage.getItem(DEMO_KEY) === '1' } catch (e) { }
+  if (closed) return;
+  fillIcons(dlg);
+  dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-demo-close]')) dlg.close() });   // dlg 자체 = 바깥 배경
+  dlg.addEventListener('close', () => { try { sessionStorage.setItem(DEMO_KEY, '1') } catch (e) { } });   // Esc 로 닫아도 여기로 온다
+  dlg.showModal();
+}
+
 async function init() {
+  initDemoPopup();
   try {
     await loadData();
   } catch (e) {
