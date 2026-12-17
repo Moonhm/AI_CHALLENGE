@@ -20,6 +20,7 @@
   필요한 칸(제목·부서·대상자·역량·신청/참여 기간)이 목록에 다 있어 상세는 열지 않는다. 미리 받은 자료는 career_programs.json.
 - 학교 화면 구조가 바뀌면 parse_list / parse_detail 을 고친다. python3 backend/build_career.py 로 바로 시험해 볼 수 있다.
 """
+import gzip
 import html as htmllib
 import json
 import re
@@ -43,8 +44,9 @@ RECENT_DAYS = 75       # 마감일이 '채용시까지·상시채용' 인 공고
 TEXT_LEN = 800         # 직무 내용은 검색·관심 직무 맞추기에만 쓰므로 앞부분만
 # 학교 공고 원문의 오타 → 고친 글자 (_text 가 고친다). 드문 한글은 도현체에 모양이 없어 화면에서 눈에 띈다
 TYPOS = {"기횎": "기획", "게싷 본": "게시해 본"}
-COLUMNS = ("등록일", "기업명", "제목", "마감일", "조회수")   # 채용 목록 표에서 읽는 칸 (머리글 이름)
+COLUMNS = ("등록일", "기업명", "제목", "마감일")   # 채용 목록 표에서 꼭 있어야 하는 칸 (머리글 이름). '조회수'는 있으면 읽는다
 CACHE_SECONDS = 3 * 3600
+MEMO_SECONDS = 600     # 같은 서버 인스턴스가 이 시간 안에 또 불리면 학교 서버를 다시 읽지 않는다 (Vercel 캐시를 비켜 온 요청 대비)
 SIDO = {"서울": "서울", "서울시": "서울", "서울특별시": "서울", "경기": "경기", "경기도": "경기", "인천": "인천", "인천시": "인천",
         "인천광역시": "인천", "부산": "부산", "부산광역시": "부산", "대구": "대구", "대구광역시": "대구", "광주": "광주",
         "광주광역시": "광주", "대전": "대전", "대전광역시": "대전", "울산": "울산", "울산광역시": "울산", "세종": "세종",
@@ -61,8 +63,12 @@ class CareerError(Exception):
 def _get(url, timeout=20):
     for attempt in range(2):  # 학교 서버가 가끔 늦게 답하므로 한 번 더 시도한다
         try:
-            with urlopen(Request(url, headers={"User-Agent": "sunbae-eodiga/1.0"}), timeout=timeout) as r:
-                return r.read().decode("utf-8", "replace")
+            req = Request(url, headers={"User-Agent": "sunbae-eodiga/1.0", "Accept-Encoding": "gzip"})   # 목록 한 쪽 108KB → 압축하면 23KB
+            with urlopen(req, timeout=timeout) as r:
+                data = r.read()
+                if r.headers.get("Content-Encoding") == "gzip":
+                    data = gzip.decompress(data)
+                return data.decode("utf-8", "replace")
         except Exception as e:
             if attempt:
                 raise CareerError(f"수원대 진로취업 포털에 연결하지 못했습니다 ({type(e).__name__})") from None
@@ -124,7 +130,7 @@ def parse_list(page):
             continue
         td = {k: tds[i] for k, i in col.items()}
         deadline, note = _deadline(_text(td["마감일"]))
-        views = _text(td["조회수"])
+        views = _text(tds[names.index("조회수")]) if "조회수" in names else ""
         posted = _text(td["등록일"])
         card = cards.get(rid[1], {})
         items.append({
@@ -181,7 +187,7 @@ def detail_fields(x, d):
     note = x["deadlineNote"]
     if d.get("edate") and x["deadline"] and d["edate"].startswith(x["deadline"]):
         t = re.fullmatch(r"(\d+)시 ?(\d+)분", d["edate"][len(x["deadline"]):].strip())
-        note = f"{int(t[1]):02d}:{t[2]}" if t else ""   # '12시 00분' → '12:00' ('정시' 등은 뺀다)
+        note = f"{int(t[1]):02d}:{int(t[2]):02d}" if t else ""   # '12시 00분' → '12:00', '9시 5분' → '09:05' ('정시' 등은 뺀다)
     return {
         "jobs": names[:3], "moreJobs": max(0, len(names) - 3),
         "industry": info.get("업종(산업)", "").strip("- "),
@@ -200,7 +206,7 @@ def postings(today=None, first_pages=FIRST_PAGES, max_pages=MAX_PAGES):
     recent = str(today - timedelta(days=RECENT_DAYS))
     def page(p):   # 학교 서버가 가끔 (동시에 여럿이 열면) 목록 대신 짧은 오류 화면을 준다. 잠깐 쉬었다 다시 받는다
         for attempt in range(3):
-            html = _get(f"{LIST_URL}?rp={p}")
+            html = _get(f"{LIST_URL}?rp={p}", timeout=10)   # 한 쪽에 보통 3~4초. 포털이 답하지 않을 때 화면의 30초 제한 안에 실패를 알리도록 짧게
             if "<tbody" in html or attempt == 2:
                 return parse_list(html)
             time.sleep(1 + attempt)
@@ -211,33 +217,47 @@ def postings(today=None, first_pages=FIRST_PAGES, max_pages=MAX_PAGES):
             pages += list(ex.map(page, range(len(pages) + 1, min(len(pages) + 4, max_pages) + 1)))
     if not any(pages):   # 표는 있는데 줄을 하나도 못 읽음 = 화면 구조가 바뀜. 빈 목록을 성공으로 캐시하지 않게 실패로 알린다
         raise CareerError("채용 목록에서 공고를 하나도 읽지 못했습니다 (화면 구조가 바뀌었을 수 있음)")
+    rows = [x for p in pages for x in p]
+    if sum(not x["deadline"] for x in rows) > len(rows) / 2:   # 마감일을 날짜로 못 읽으면 지난 공고까지 '상시'로 나간다 (평소 날짜 없는 공고는 0~2건)
+        raise CareerError("채용 목록의 마감일 표기가 바뀌었습니다")
     # 공고 열쇠 = 등록일|회사|제목 (공고ID 는 받을 때마다 바뀌어 못 쓴다). career.json 의 상세 내용을 이 열쇠로 붙인다.
     # 받는 사이 새 공고가 올라오면 쪽이 밀려 앞 쪽의 공고가 다음 쪽에 다시 나온다 → 앞 쪽에서 이미 넣은 만큼은 건너뛴다.
-    # 같은 날 같은 회사가 같은 제목으로 둘 올리면 한 쪽 안에 두 번 나온다 → 두 번째는 '|2' 를 붙여 따로 센다.
-    seen, items = Counter(), []
+    # 같은 날 같은 회사가 같은 제목으로 둘 올리면 두 번 나온다 → 두 번째는 '|2' 를 붙여 따로 센다.
+    # 밀린 것인지 다른 공고인지는 마감일까지 같은지로 가린다 (열쇠가 같은 두 공고가 쪽 경계에 걸쳐도 마감일이 다르면 둘 다 남는다).
+    seen, count, items = Counter(), Counter(), []
     for p in pages:
         here = Counter()
         for x in p:
             base = f'{x["posted"]}|{x["company"]}|{x["title"]}'
-            here[base] += 1
-            if here[base] <= seen[base]:
+            sig = (base, x["deadline"], x["deadlineNote"])
+            here[sig] += 1
+            if here[sig] <= seen[sig]:
                 continue
-            seen[base] = here[base]
-            key = base if here[base] == 1 else f"{base}|{here[base]}"
+            seen[sig] = here[sig]
+            count[base] += 1
+            key = base if count[base] == 1 else f"{base}|{count[base]}"
             if x["deadline"] >= str(today) or (not x["deadline"] and x["posted"] >= recent):
                 items.append({"key": key, **x, "url": VIEW_URL + x["id"]})
     return {"updated": datetime.now(KST).strftime("%Y-%m-%dT%H:%M"), "source": LIST_URL, "pages": len(pages), "items": items}
 
 
-def add_details(items, known=None, delay=0.7):
+def add_details(items, known=None, delay=0.7, on_open=None):
     """공고마다 상세 칸을 붙인다. known(열쇠 → 예전에 받은 공고)에 있으면 다시 열지 않는다 (학교 조회수가 오르므로).
-    새 공고만 하나씩 delay 초 간격으로 연다. (붙인 목록, 새로 연 수, 못 읽은 회사 목록) 을 돌려준다."""
-    known, out, opened, failed = known or {}, [], 0, []
-    for x in items:
+    새 공고만 하나씩 delay 초 간격으로 연다. (붙인 목록, 새로 연 수, 못 읽은 회사 목록) 을 돌려준다.
+    on_open(지금까지의 목록): 상세를 하나 읽을 때마다 부른다 (도중에 끊겨도 읽은 상세가 남도록 그때그때 저장하는 데 쓴다)."""
+    known, out, todo, opened, failed = known or {}, [], [], 0, []
+    for x in items:   # 먼저 받아 둔 상세를 모두 붙인다 (도중 저장에 아직 차례가 안 온 공고의 예전 상세가 빠지지 않게)
         old = known.get(x["key"])
         if old and all(k in old for k in DETAIL_KEYS):
-            out.append({**x, **{k: old[k] for k in DETAIL_KEYS}})
-            continue
+            d = {k: old[k] for k in DETAIL_KEYS}
+            if old.get("deadline") != x["deadline"]:   # 마감일이 바뀌면 예전 마감 시각은 버린다
+                d["deadlineNote"] = x["deadlineNote"]
+            x = {**x, **d}
+        else:
+            todo.append(len(out))
+        out.append(x)
+    for i in todo:
+        x = out[i]
         if opened:
             time.sleep(delay)
         opened += 1
@@ -253,23 +273,24 @@ def add_details(items, known=None, delay=0.7):
         if not d.get("jobs"):
             failed.append(x["company"])
         if not d.get("workType") and not d.get("jobs"):   # 열지 못했거나 오류 화면: 다음에 다시 열도록 상세 칸을 붙이지 않는다
-            out.append(x)
             continue
-        out.append({**x, **detail_fields(x, d)})
+        out[i] = {**x, **detail_fields(x, d)}
+        if on_open:
+            on_open(out)
     return out, opened, failed
 
 
 def parse_programs(page):
     """비교과 프로그램 목록 한 쪽 → 프로그램 목록 (상태·역량·대상자·제목·부서·신청 기간·참여 기간)."""
     items = []
-    for m in re.finditer(r"<li[^>]*goView\('([^']+)'\)\">(.*?)</li>", page, re.S):
+    for m in re.finditer(r"<li\b[^>]*goView\('([^']+)'\)[^>]*>(.*?)</li>", page, re.S):   # 속성이 더 붙어도 읽는다
         li = m[2]
         part = lambda key: _text((re.search(rf'id="ctl\d+_{key}"[^>]*>(.*?)</div>', li, re.S) or [None, ""])[1])
         dates = lambda label: re.search(r"(\d{4}-\d\d-\d\d)\s*~\s*(\d{4}-\d\d-\d\d)", part(label)) or [None, "", ""]
         apply, period = dates("DateTime_txt"), dates("eduArea")
         items.append({
             "id": m[1], "url": PROGRAM_VIEW_URL + m[1],
-            "status": _text((re.search(r'id="ctl\d+_finishDate">(.*?)</span>', li, re.S) or [None, ""])[1]),
+            "status": _text((re.search(r'id="ctl\d+_finishDate"[^>]*>(.*?)</span>', li, re.S) or [None, ""])[1]),
             "skill": part("corecareer_txt").lstrip("#"),   # 핵심역량 (예: 지식탐구). 없을 수도 있다
             "target": re.sub(r"^대상자\s*:\s*", "", part("targeDept_txt")),
             "title": part("Title_txt"),
@@ -287,11 +308,17 @@ def programs(today=None, max_pages=3):
     items = []
     for p in range(1, max_pages + 1):
         page = parse_programs(_get(f"{PROGRAM_LIST_URL}&rp={p}"))
+        # 첫 쪽에는 마감된 것까지 늘 15개가 있다. 상태·제목을 하나도 못 읽었으면 화면 구조가 바뀐 것 (빈 목록을 성공으로 캐시하지 않게 실패로 알린다)
+        if p == 1 and not any(x["status"] and x["title"] for x in page):
+            raise CareerError("비교과 프로그램 목록을 읽지 못했습니다 (화면 구조가 바뀌었을 수 있음)")
         items += [x for x in page if x["status"] == "진행중" and (not x["applyTo"] or x["applyTo"] >= today)]
         if not page or any(x["status"] != "진행중" for x in page):
             break
     items.sort(key=lambda x: x["applyTo"] or "9999")
     return {"updated": datetime.now(KST).strftime("%Y-%m-%dT%H:%M"), "source": PROGRAM_LIST_URL, "items": items}
+
+
+_memo = {}   # kind → (받은 시각, 응답)
 
 
 def handle(query=None):
@@ -301,8 +328,13 @@ def handle(query=None):
     if set(query) - {"kind"} or kind not in ("", "programs") or len(query.get("kind", [])) > 1:
         # 다른 값을 붙여 부르면 캐시를 건너뛰고 학교 서버를 매번 새로 읽게 되므로 받지 않는다
         return 400, {"error": "kind 는 비우거나 programs 만 쓸 수 있습니다"}, 0
+    hit = _memo.get(kind)
+    if hit and time.time() - hit[0] < MEMO_SECONDS:
+        return 200, hit[1], CACHE_SECONDS
     try:
-        return 200, programs() if kind == "programs" else postings(), CACHE_SECONDS
+        body = programs() if kind == "programs" else postings()
+        _memo[kind] = (time.time(), body)
+        return 200, body, CACHE_SECONDS
     except CareerError as e:
         return 503, {"error": str(e)}, 0
     except Exception as e:
@@ -311,7 +343,10 @@ def handle(query=None):
 
 class handler(BaseHTTPRequestHandler):  # Vercel 이 찾는 이름 (소문자 handler)
     def do_GET(self):
-        status, body, max_age = handle(parse_qs(urlparse(self.path).query, keep_blank_values=True))   # ?x= 같은 빈 값도 보이게 (캐시 비켜 가기 막기)
+        if self.headers.get("Authorization") is not None:   # 이 헤더가 있으면(빈 값이어도) Vercel 이 캐시를 건너뛰어 요청마다 학교 서버를 읽게 된다
+            status, body, max_age = 400, {"error": "Authorization 헤더는 받지 않습니다"}, 0
+        else:
+            status, body, max_age = handle(parse_qs(urlparse(self.path).query, keep_blank_values=True))   # ?x= 같은 빈 값도 보이게 (캐시 비켜 가기 막기)
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
