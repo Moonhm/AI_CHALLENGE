@@ -610,6 +610,9 @@ async function initLive() {
 const wd = s => { const [y, m, d] = s.split('-').map(Number); return '일월화수목금토'[new Date(y, m - 1, d).getDay()] };
 const md = s => s ? `${+s.slice(5, 7)}.${+s.slice(8, 10)} (${wd(s)})` : '';
 const todayKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const nowHM = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16);   // 한국 시각 'HH:MM'
+// 마감이 지났는지: 마감일이 오늘 전이거나, 오늘인데 마감 시각(공고의 '12:00' 등)이 지났으면. 마감일이 없으면 지나지 않은 것으로 본다
+const isPast = (deadline, time) => !!deadline && (deadline < todayKST() || (deadline === todayKST() && /^\d\d:\d\d$/.test(time || '') && time <= nowHM()));
 // 고용센터 프로그램 주제: 제목·과정명에 아래 낱말이 있으면 그 주제 (위에서부터 먼저 맞는 것). 없으면 진로·취업전략.
 // 목록 세부 정보 줄과 위쪽 거르기 버튼에 쓴다.
 const PGM_TOPICS = [
@@ -964,10 +967,9 @@ async function fetchCareer() {
   const s = await snap;
   if (!live && !(s && Array.isArray(s.items))) throw Error('실시간 목록과 미리 받아 둔 자료를 모두 불러오지 못함');
   const known = Object.fromEntries((s ? s.items : []).map(x => [x.key, x]));
-  const today = todayKST();
   const items = (live || s).items
     .map(x => { const d = known[x.key]; return d ? { ...x, ...Object.fromEntries(CAREER_DETAIL.filter(k => k in d && (k !== 'deadlineNote' || d.deadline === x.deadline)).map(k => [k, d[k]])) } : x })
-    .filter(x => !x.deadline || x.deadline >= today);   // 미리 받은 자료는 시간이 지나면 마감된 공고가 섞이므로
+    .filter(x => !isPast(x.deadline, x.deadlineNote));   // 미리 받은 자료는 시간이 지나면 마감된 공고가 섞이고, 학교 목록도 오늘 마감 공고는 마감 시각이 지나도 남아 있으므로
   return { items, mode: live ? 'live' : 'snapshot', updated: (live || s).updated };
 }
 const setCareerMode = (mode, updated) => sourceChip('[data-career-chip]', '진로취업 포털', mode, updated);
@@ -1197,7 +1199,7 @@ function downloadIcs(list) {
 // 저장한 채용공고·프로그램 (나의 취업 준비): 모집 중 / 마감일 미확인 / 마감됨, 그리고 '다가오는 마감 일정'
 const byDeadline = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999');
 function postRow(p) {
-  const today = todayKST(), past = p.deadline && p.deadline < today;
+  const past = isPast(p.deadline, p.note);
   const when = !p.deadline ? '<b class="dday unknown">미확인</b>' : past ? '<b class="dday past">마감</b>' : ddayLabel(p.deadline);
   const dl = !p.deadline ? '마감일 미확인' : `${md(p.deadline)}${p.note ? ' ' + esc(p.note) : ''} ${p.kind === 'program' ? '신청 ' : ''}마감`;
   return `<div class="now-item post-item${past ? ' past' : ''}"><span class="now-dday">${when}</span>`
@@ -1208,10 +1210,9 @@ function postRow(p) {
     + `<button type="button" class="fav-star" data-unsave-post="${esc(p.id)}" aria-pressed="true" aria-label="${esc(p.title)} 저장 해제" title="저장 해제">${icon('star')}</button></span></div>`;
 }
 function renderPostBoard() {
-  const today = todayKST();
-  const open = savedPosts.filter(p => p.deadline && p.deadline >= today).sort(byDeadline);
+  const open = savedPosts.filter(p => p.deadline && !isPast(p.deadline, p.note)).sort(byDeadline);
   const unknown = savedPosts.filter(p => !p.deadline);
-  const past = savedPosts.filter(p => p.deadline && p.deadline < today).sort((a, b) => byDeadline(b, a));
+  const past = savedPosts.filter(p => isPast(p.deadline, p.note)).sort((a, b) => byDeadline(b, a));
   const group = (title, list, note) => list.length ? `<h3 class="post-group">${title} <small>${list.length}</small></h3>${note ? `<p class="note">${note}</p>` : ''}<div class="now-list">${list.map(postRow).join('')}</div>` : '';
   $('#postCount').textContent = savedPosts.length ? savedPosts.length + '개' : '';
   $('#postBoard').innerHTML = savedPosts.length
@@ -1237,7 +1238,7 @@ function renderMy() { renderSaved(); renderMyRecs(); renderPostBoard() }
 // 홈 '나의 취업 준비' 요약: 저장한 수와 가까운 마감 3개
 function renderHomeMy() {
   const el = $('#homeMyBody'); if (!el) return;
-  const today = todayKST(), open = savedPosts.filter(p => p.deadline && p.deadline >= today).sort(byDeadline);
+  const open = savedPosts.filter(p => p.deadline && !isPast(p.deadline, p.note)).sort(byDeadline);
   if (!saved.length && !savedPosts.length) {
     el.innerHTML = `<p class="saved-empty">관심 직무나 공고를 저장하면 여기에서 다가오는 마감과 맞춤 추천을 한눈에 볼 수 있어요. <button type="button" class="text-button" data-go-view="guide" data-go-target="#groupPanel">관심 직무 찾기${icon('arrow')}</button></p>`;
     return;
@@ -1471,8 +1472,8 @@ function bindEvents() {
   $('#jobsFilter').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { jobBoard.tab = b.dataset.tab; jobBoard.all = false; drawJobs() } };
   $('#jobsMore').onclick = () => { jobBoard.all = !jobBoard.all; drawJobs() };
   $('#campusMore').onclick = () => { campus.all = !campus.all; drawCampus() };
-  $('#postIcs').onclick = () => downloadIcs(savedPosts.filter(p => p.deadline && p.deadline >= todayKST()));
-  $('#postClear').onclick = () => setSavedPosts(savedPosts.filter(p => !p.deadline || p.deadline >= todayKST()));
+  $('#postIcs').onclick = () => downloadIcs(savedPosts.filter(p => p.deadline && !isPast(p.deadline, p.note)));
+  $('#postClear').onclick = () => setSavedPosts(savedPosts.filter(p => !isPast(p.deadline, p.note)));
   ['#specGpa', '#specToeic', '#specOther'].forEach(id => { $(id).value = spec[id.slice(5).toLowerCase()] || ''; $(id).oninput = saveSpec });
   $('#saraminGo').onclick = searchSaramin;
   $('#programsOffice').onchange = () => { $('#programsCenter').value = ''; loadPrograms() };
